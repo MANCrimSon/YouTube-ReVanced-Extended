@@ -14,10 +14,15 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.TypedValue;
@@ -27,7 +32,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -43,19 +47,22 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.BitmapDrawable;
-import android.graphics.drawable.Icon;
-import android.content.ComponentName;
 import android.content.pm.ShortcutManager;
 import android.os.Bundle;
+import android.preference.ListPreference;
 import android.preference.Preference;
 import android.preference.PreferenceActivity;
-import android.preference.PreferenceFragment;
+import android.preference.PreferenceCategory;
+import android.preference.PreferenceGroup;
 import android.preference.PreferenceScreen;
+import android.preference.TwoStatePreference;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -82,7 +89,14 @@ public class JhcUpdateCheckPatch {
     private static final String KEY_SNOOZED_TAG = "snoozed_tag";
     private static final String KEY_SKIPPED_TAG = "skipped_tag";
     private static final String KEY_LAST_CHECK_TIME = "last_check_time";
-    private static final String KEY_LAST_REMOTE_TAG = "last_remote_tag";
+    private static final String KEY_SHORTCUTS_CLEANED = "shortcuts_cleaned_v1";
+    private static final String MORPHE_MISC_GROUP_KEY = "morphe_settings_group_miscellaneous";
+
+    private static final AtomicBoolean IS_CHECKING = new AtomicBoolean(false);
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+    private static final Object INJECT_TOKEN = new Object();
+    private static Bitmap cachedSettingsIconBitmap = null;
+    private static String cachedSettingsIconKey = null;
 
     // Target repository
     private static final String REPO_OWNER_NAME = "MANCrimSon/YouTube-ReVanced-Extended";
@@ -109,6 +123,10 @@ public class JhcUpdateCheckPatch {
         } catch (Throwable ignored) {}
         try {
             Class.forName("app.revanced.extension.shared.settings.preference.AbstractPreferenceFragment");
+            return true;
+        } catch (Throwable ignored) {}
+        try {
+            Class.forName("app.morphe.extension.shared.utils.BaseThemeUtils");
             return true;
         } catch (Throwable ignored) {}
         return false;
@@ -186,10 +204,10 @@ public class JhcUpdateCheckPatch {
         long delay = manualCheck ? 300L : STARTUP_DELAY_MS;
 
         if (manualCheck && context instanceof Activity) {
-            showToast(context, getString("toast_checking_updates"));
+            showToast(context, getString(context, "toast_checking_updates"));
         }
 
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+        MAIN_HANDLER.postDelayed(() -> {
             try {
                 Context appContext = context.getApplicationContext();
                 SharedPreferences prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -237,7 +255,7 @@ public class JhcUpdateCheckPatch {
                         Intent intent = activity.getIntent();
                         if (intent != null && ACTION_MANUAL_CHECK.equals(intent.getAction())) {
                             intent.setAction(Intent.ACTION_MAIN);
-                            showToast(activity, getString("toast_checking_updates"));
+                            showToast(activity, getString(activity, "toast_checking_updates"));
                             new Thread(() -> performCheck(activity, true)).start();
                         }
                         scheduleInjection(activity);
@@ -281,11 +299,11 @@ public class JhcUpdateCheckPatch {
     private static void scheduleInjection(Activity activity) {
         if (activity == null) return;
         currentActivityRef = new WeakReference<>(activity);
-        Handler handler = new Handler(Looper.getMainLooper());
+        MAIN_HANDLER.removeCallbacksAndMessages(INJECT_TOKEN);
         runInjectionPass(activity);
-        handler.postDelayed(() -> runInjectionPass(activity), 150L);
-        handler.postDelayed(() -> runInjectionPass(activity), 450L);
-        handler.postDelayed(() -> runInjectionPass(activity), 1000L);
+        long now = SystemClock.uptimeMillis();
+        MAIN_HANDLER.postAtTime(() -> runInjectionPass(activity), INJECT_TOKEN, now + 150L);
+        MAIN_HANDLER.postAtTime(() -> runInjectionPass(activity), INJECT_TOKEN, now + 500L);
     }
 
     private static void runInjectionPass(Activity activity) {
@@ -346,8 +364,11 @@ public class JhcUpdateCheckPatch {
             "app.morphe.extension.shared.settings.preference.AbstractPreferenceFragment",
             "app.morphe.extension.shared.settings.preference.ToolbarPreferenceFragment",
             "app.morphe.extension.music.settings.preference.YouTubeMusicPreferenceFragment",
+            "app.morphe.extension.music.settings.preference.ReVancedPreferenceFragment",
             "app.revanced.extension.shared.settings.preference.AbstractPreferenceFragment",
-            "anddea.extension.shared.settings.preference.AbstractPreferenceFragment"
+            "app.revanced.extension.music.settings.preference.ReVancedPreferenceFragment",
+            "anddea.extension.shared.settings.preference.AbstractPreferenceFragment",
+            "anddea.extension.music.settings.preference.ReVancedPreferenceFragment"
         };
 
         for (String clsName : knownFragmentClasses) {
@@ -408,18 +429,59 @@ public class JhcUpdateCheckPatch {
 
         // 2. Check screen key for nested sub-screens
         String key = screen.getKey();
-        if (key != null) {
+        if (key != null && !key.isEmpty()) {
             String keyLower = key.toLowerCase(Locale.ROOT);
             if (keyLower.contains("player") || keyLower.contains("sponsorblock")
                     || keyLower.contains("video") || keyLower.contains("audio")
                     || keyLower.contains("overlay") || keyLower.contains("layout")
                     || keyLower.contains("ads") || keyLower.contains("sub_")
-                    || keyLower.contains("flyout") || keyLower.contains("general")) {
+                    || keyLower.contains("flyout") || keyLower.contains("general")
+                    || keyLower.contains("shorts") || keyLower.contains("feed")
+                    || keyLower.contains("comments") || keyLower.contains("misc")
+                    || keyLower.contains("navigation") || keyLower.contains("appearance")
+                    || keyLower.contains("privacy") || keyLower.contains("dearrow")
+                    || keyLower.contains("dislike") || keyLower.contains("ryd")
+                    || keyLower.contains("lyrics") || keyLower.contains("scrobbling")
+                    || keyLower.contains("discord") || keyLower.contains("gestures")
+                    || keyLower.contains("captions") || keyLower.contains("morphe_morphe_settings")) {
                 return false;
             }
         }
 
+        // 3. Positive structural check: root screen contains section groups or screen entries,
+        // never raw toggle/list settings at the top level.
+        int count = screen.getPreferenceCount();
+        if (count > 0) {
+            for (int i = 0; i < count; i++) {
+                Preference child = screen.getPreference(i);
+                if (child == null) continue;
+                String childKey = child.getKey();
+                if (childKey != null && childKey.startsWith("morphe_settings_group_")) {
+                    return true;
+                }
+                if (child instanceof TwoStatePreference || child instanceof ListPreference) {
+                    return false;
+                }
+            }
+        }
+
         return true;
+    }
+
+    private static Preference findSampleItemPreference(PreferenceGroup group) {
+        if (group == null) return null;
+        int count = group.getPreferenceCount();
+        for (int i = 0; i < count; i++) {
+            Preference p = group.getPreference(i);
+            if (p == null) continue;
+            if (p instanceof PreferenceGroup) {
+                Preference nested = findSampleItemPreference((PreferenceGroup) p);
+                if (nested != null) return nested;
+            } else if (!PREF_KEY_UPDATE.equals(p.getKey())) {
+                return p;
+            }
+        }
+        return null;
     }
 
     private static boolean tryInjectIntoScreen(PreferenceScreen screen, Activity activity) {
@@ -429,68 +491,78 @@ public class JhcUpdateCheckPatch {
                 return true;
             }
 
+            // 1. Inspect a real sibling item (skipping PreferenceCategory headers) to mirror layout and icon mode
+            Preference samplePref = findSampleItemPreference(screen);
+            int layoutRes = (samplePref != null) ? samplePref.getLayoutResource() : 0;
+
+            String pkg = (activity.getPackageName() != null)
+                    ? activity.getPackageName().toLowerCase(Locale.ROOT) : "";
+            boolean isYtmRvx = isRvxTarget(activity) && pkg.contains("music");
+            final boolean showIcon = (samplePref == null) || (samplePref.getIcon() != null) || isYtmRvx;
+
+            if (samplePref == null && layoutRes == 0) {
+                try {
+                    int id = activity.getResources().getIdentifier("preference_with_icon", "layout", activity.getPackageName());
+                    if (id != 0) {
+                        layoutRes = id;
+                    }
+                } catch (Throwable ignored) {}
+            }
+
+            // 2. Choose insertion container: Morphe "Miscellaneous" group -> last PreferenceCategory -> root screen
+            PreferenceGroup targetContainer = screen;
+            Preference miscGroup = screen.findPreference(MORPHE_MISC_GROUP_KEY);
+            if (miscGroup instanceof PreferenceGroup) {
+                targetContainer = (PreferenceGroup) miscGroup;
+            } else {
+                for (int i = screen.getPreferenceCount() - 1; i >= 0; i--) {
+                    Preference child = screen.getPreference(i);
+                    if (child instanceof PreferenceCategory) {
+                        targetContainer = (PreferenceCategory) child;
+                        break;
+                    }
+                }
+            }
+
             Preference pref = new Preference(activity) {
                 @Override
                 public View getView(View convertView, ViewGroup parent) {
                     View view = super.getView(convertView, parent);
-                    bindIconView(activity, view);
+                    bindIconView(activity, view, showIcon);
                     return view;
                 }
 
                 @Override
                 protected void onBindView(View view) {
                     super.onBindView(view);
-                    bindIconView(activity, view);
+                    bindIconView(activity, view, showIcon);
                 }
             };
             pref.setKey(PREF_KEY_UPDATE);
-            pref.setTitle(getString("update_settings_title"));
+            pref.setTitle(getString(activity, "update_settings_title"));
             pref.setPersistent(false);
             pref.setOrder(99999);
 
-            // 1. Copy layoutResource from existing screen preference to guarantee 100% style, padding, and layout parity across all targets (RVX and Morphe)
-            int layoutRes = 0;
-            if (screen.getPreferenceCount() > 0) {
-                for (int i = 0; i < screen.getPreferenceCount(); i++) {
-                    Preference p = screen.getPreference(i);
-                    if (p != null && p.getLayoutResource() != 0) {
-                        layoutRes = p.getLayoutResource();
-                        break;
-                    }
-                }
-            }
             if (layoutRes != 0) {
                 pref.setLayoutResource(layoutRes);
-            } else {
-                String[] layoutCandidates = new String[] {
-                    "preference_with_icon"
-                };
-                for (String lName : layoutCandidates) {
-                    try {
-                        int id = activity.getResources().getIdentifier(lName, "layout", activity.getPackageName());
-                        if (id != 0) {
-                            pref.setLayoutResource(id);
-                            break;
-                        }
-                    } catch (Throwable ignored) {}
+            }
+
+            if (showIcon) {
+                Drawable icon = createSettingsIcon(activity);
+                if (icon != null) {
+                    pref.setIcon(icon);
                 }
+                try {
+                    pref.setIconSpaceReserved(true);
+                } catch (Throwable ignored) {}
             }
-
-            Drawable icon = createSettingsIcon(activity);
-            if (icon != null) {
-                pref.setIcon(icon);
-            }
-
-            try {
-                pref.setIconSpaceReserved(true);
-            } catch (Throwable ignored) {}
 
             final Activity actRef = activity;
             pref.setOnPreferenceClickListener(p -> {
                 try {
                     Activity act = (!actRef.isFinishing()) ? actRef : currentActivityRef.get();
                     if (act != null) {
-                        showToast(act, getString("toast_checking_updates"));
+                        showToast(act, getString(act, "toast_checking_updates"));
                         new Thread(() -> performCheck(act, true)).start();
                     }
                 } catch (Throwable t) {
@@ -499,7 +571,7 @@ public class JhcUpdateCheckPatch {
                 return true;
             });
 
-            screen.addPreference(pref);
+            targetContainer.addPreference(pref);
             Log.i(TAG, "Successfully injected update preference into root settings screen!");
             return true;
         } catch (Throwable t) {
@@ -508,13 +580,17 @@ public class JhcUpdateCheckPatch {
         }
     }
 
-    private static void bindIconView(Activity activity, View view) {
+    private static void bindIconView(Activity activity, View view, boolean showIcon) {
         if (activity == null || view == null) return;
         try {
             // Force hide summary line, keeping title only
             View summaryView = view.findViewById(android.R.id.summary);
             if (summaryView != null) {
                 summaryView.setVisibility(View.GONE);
+            }
+
+            if (!showIcon) {
+                return;
             }
 
             Drawable icon = createSettingsIcon(activity);
@@ -598,14 +674,18 @@ public class JhcUpdateCheckPatch {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1 && context != null) {
             try {
                 Context appContext = (context.getApplicationContext() != null) ? context.getApplicationContext() : context;
+                SharedPreferences prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                if (prefs.getBoolean(KEY_SHORTCUTS_CLEANED, false)) {
+                    return;
+                }
                 ShortcutManager sm = (ShortcutManager) appContext.getSystemService(Context.SHORTCUT_SERVICE);
                 if (sm != null) {
                     sm.removeDynamicShortcuts(Collections.singletonList("morphe_check_updates"));
-                    sm.removeAllDynamicShortcuts();
-                    Log.d(TAG, "Removed dynamic shortcuts from system");
+                    Log.d(TAG, "Removed legacy morphe_check_updates shortcut");
                 }
+                prefs.edit().putBoolean(KEY_SHORTCUTS_CLEANED, true).apply();
             } catch (Throwable t) {
-                Log.w(TAG, "Failed to remove dynamic shortcuts", t);
+                Log.w(TAG, "Failed to remove legacy dynamic shortcut", t);
             }
         }
     }
@@ -626,9 +706,6 @@ public class JhcUpdateCheckPatch {
             // Glyph size (circular arrow) is 24dp
             int iconSize = Math.round(24f * density);
             if (iconSize <= 0) iconSize = 48;
-
-            Bitmap bitmap = Bitmap.createBitmap(slotSize, slotSize, Bitmap.Config.ARGB_8888);
-            Canvas canvas = new Canvas(bitmap);
 
             int color = Color.WHITE;
             try {
@@ -651,6 +728,16 @@ public class JhcUpdateCheckPatch {
                     }
                 }
             } catch (Throwable ignored) {}
+
+            String cacheKey = slotSize + "_" + iconSize + "_" + color + "_" + isYtmRvx;
+            if (cacheKey.equals(cachedSettingsIconKey)
+                    && cachedSettingsIconBitmap != null
+                    && !cachedSettingsIconBitmap.isRecycled()) {
+                return new BitmapDrawable(context.getResources(), cachedSettingsIconBitmap);
+            }
+
+            Bitmap bitmap = Bitmap.createBitmap(slotSize, slotSize, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
 
             Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             paint.setColor(color);
@@ -717,6 +804,8 @@ public class JhcUpdateCheckPatch {
                 canvas.drawPath(arrow, arrowPaint);
             }
 
+            cachedSettingsIconBitmap = bitmap;
+            cachedSettingsIconKey = cacheKey;
             return new BitmapDrawable(context.getResources(), bitmap);
         } catch (Throwable t) {
             Log.w(TAG, "Failed to create settings icon", t);
@@ -842,10 +931,100 @@ public class JhcUpdateCheckPatch {
         return conn;
     }
 
-    private static void performCheck(Context context, boolean manualCheck) {
+    private static boolean isNetworkAvailable(Context context) {
+        if (context == null) return true;
         try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network network = cm.getActiveNetwork();
+                if (network == null) return false;
+                NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+                return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            } else {
+                @SuppressWarnings("deprecation")
+                NetworkInfo info = cm.getActiveNetworkInfo();
+                return info != null && info.isConnected();
+            }
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    private static Activity resolveLiveActivity(Context context) {
+        if (context instanceof Activity) {
+            Activity a = (Activity) context;
+            if (!a.isFinishing() && (Build.VERSION.SDK_INT < 17 || !a.isDestroyed())) {
+                return a;
+            }
+        }
+        Activity cur = currentActivityRef.get();
+        if (cur != null && !cur.isFinishing() && (Build.VERSION.SDK_INT < 17 || !cur.isDestroyed())) {
+            return cur;
+        }
+        return null;
+    }
+
+    private static String httpGet(String urlStr, String accept, String userAgent, int connectTimeoutMs, int readTimeoutMs) throws IOException {
+        HttpURLConnection conn = null;
+        try {
+            conn = openCleanConnection(urlStr);
+            conn.setRequestMethod("GET");
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache");
+            if (userAgent != null && !userAgent.isEmpty()) {
+                conn.setRequestProperty("User-Agent", userAgent);
+            }
+            if (accept != null && !accept.isEmpty()) {
+                conn.setRequestProperty("Accept", accept);
+            }
+            conn.setConnectTimeout(connectTimeoutMs);
+            conn.setReadTimeout(readTimeoutMs);
+
+            int code = conn.getResponseCode();
+            if (code != HttpURLConnection.HTTP_OK) {
+                Log.w(TAG, "HTTP " + code + " for " + urlStr);
+                return null;
+            }
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    sb.append(line).append('\n');
+                }
+            }
+            return sb.toString();
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.disconnect();
+                } catch (Throwable ignored) {}
+            }
+        }
+    }
+
+    private static void performCheck(Context context, boolean manualCheck) {
+        if (!IS_CHECKING.compareAndSet(false, true)) {
+            Log.d(TAG, "Update check already in progress, skipping");
+            return;
+        }
+        try {
+            Context appContext = (context.getApplicationContext() != null)
+                    ? context.getApplicationContext() : context;
+
+            if (!isNetworkAvailable(appContext)) {
+                Log.d(TAG, "No active network connection, skipping update check");
+                if (manualCheck) {
+                    Activity act = resolveLiveActivity(context);
+                    if (act != null) {
+                        act.runOnUiThread(() -> showToast(act, getString(act, "toast_check_failed")));
+                    }
+                }
+                return;
+            }
+
             tryInstallSecurityProvider(context);
-            Context appContext = context.getApplicationContext();
             SharedPreferences prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
 
             String targetTag = null;
@@ -854,25 +1033,12 @@ public class JhcUpdateCheckPatch {
             String patchVersion = "";
             String changelogUrl = null;
 
+            final String browserUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+
             // Channel 1 (Primary / Fastly CDN): raw.githubusercontent.com README.md
             try {
-                HttpURLConnection conn = openCleanConnection(RAW_README_URL);
-                conn.setRequestMethod("GET");
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-                conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
-                conn.setReadTimeout(READ_TIMEOUT_MS);
-
-                if (conn.getResponseCode() == 200) {
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        sb.append(line).append("\n");
-                    }
-                    reader.close();
-                    conn.disconnect();
-
-                    String content = sb.toString();
+                String content = httpGet(RAW_README_URL, null, browserUa, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
+                if (content != null) {
                     String pkg = (context != null) ? context.getPackageName().toLowerCase(Locale.ROOT) : "";
                     boolean isMusic = pkg.contains("music");
                     boolean isRvx = isRvxTarget(context);
@@ -910,19 +1076,9 @@ public class JhcUpdateCheckPatch {
                             }
                             String encFname = java.net.URLEncoder.encode(jsonFname, "UTF-8").replace("+", "%20");
                             String jsonUrl = RAW_UPDATE_BASE_URL + encFname;
-                            HttpURLConnection jConn = openCleanConnection(jsonUrl);
-                            jConn.setRequestMethod("GET");
-                            jConn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-                            jConn.setConnectTimeout(6000);
-                            jConn.setReadTimeout(6000);
-                            if (jConn.getResponseCode() == 200) {
-                                BufferedReader jReader = new BufferedReader(new InputStreamReader(jConn.getInputStream()));
-                                StringBuilder jSb = new StringBuilder();
-                                String jLine;
-                                while ((jLine = jReader.readLine()) != null) jSb.append(jLine);
-                                jReader.close();
-                                jConn.disconnect();
-                                JSONObject jObj = new JSONObject(jSb.toString());
+                            String jsonBody = httpGet(jsonUrl, null, browserUa, 6000, 6000);
+                            if (jsonBody != null) {
+                                JSONObject jObj = new JSONObject(jsonBody);
                                 String verStr = jObj.optString("version", "");
                                 Matcher pMat = Pattern.compile("\\(p([0-9a-zA-Z._-]+)").matcher(verStr);
                                 if (pMat.find()) {
@@ -932,15 +1088,11 @@ public class JhcUpdateCheckPatch {
                                         changelogUrl = patchCh;
                                     }
                                 }
-                            } else {
-                                jConn.disconnect();
                             }
                         } catch (Throwable ignored) {}
 
                         Log.d(TAG, "Channel 1 (raw README CDN) matched successfully! Tag=" + targetTag + ", ver=" + appVersion);
                     }
-                } else {
-                    conn.disconnect();
                 }
             } catch (Throwable t) {
                 Log.w(TAG, "Channel 1 (raw README CDN) check failed, falling back", t);
@@ -950,23 +1102,8 @@ public class JhcUpdateCheckPatch {
             if (targetTag == null || downloadUrl == null) {
                 try {
                     String atomUrl = "https://github.com/" + REPO_OWNER_NAME + "/releases.atom";
-                    HttpURLConnection atomConn = openCleanConnection(atomUrl);
-                    atomConn.setRequestMethod("GET");
-                    atomConn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-                    atomConn.setConnectTimeout(CONNECT_TIMEOUT_MS);
-                    atomConn.setReadTimeout(READ_TIMEOUT_MS);
-
-                    if (atomConn.getResponseCode() == 200) {
-                        BufferedReader reader = new BufferedReader(new InputStreamReader(atomConn.getInputStream()));
-                        StringBuilder sb = new StringBuilder();
-                        String line;
-                        while ((line = reader.readLine()) != null) {
-                            sb.append(line).append("\n");
-                        }
-                        reader.close();
-                        atomConn.disconnect();
-
-                        String atom = sb.toString();
+                    String atom = httpGet(atomUrl, null, browserUa, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
+                    if (atom != null) {
                         Matcher entryMatcher = Pattern.compile("<entry>(.*?)</entry>", Pattern.DOTALL).matcher(atom);
                         int expAttempts = 0;
                         while (entryMatcher.find()) {
@@ -994,20 +1131,9 @@ public class JhcUpdateCheckPatch {
                             // Query expanded_assets for this candidate tag
                             try {
                                 String assetsUrl = "https://github.com/" + REPO_OWNER_NAME + "/releases/expanded_assets/" + candidateTag;
-                                HttpURLConnection expConn = openCleanConnection(assetsUrl);
-                                expConn.setRequestMethod("GET");
-                                expConn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-                                expConn.setConnectTimeout(CONNECT_TIMEOUT_MS);
-                                expConn.setReadTimeout(READ_TIMEOUT_MS);
-                                if (expConn.getResponseCode() == 200) {
-                                    BufferedReader expReader = new BufferedReader(new InputStreamReader(expConn.getInputStream()));
-                                    StringBuilder expSb = new StringBuilder();
-                                    String expLine;
-                                    while ((expLine = expReader.readLine()) != null) expSb.append(expLine);
-                                    expReader.close();
-                                    expConn.disconnect();
-
-                                    Matcher linkMatcher = Pattern.compile("href=\"([^\"]*releases/download/[^\"]+)\"").matcher(expSb.toString());
+                                String expHtml = httpGet(assetsUrl, null, browserUa, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
+                                if (expHtml != null) {
+                                    Matcher linkMatcher = Pattern.compile("href=\"([^\"]*releases/download/[^\"]+)\"").matcher(expHtml);
                                     List<String> expUrls = new ArrayList<>();
                                     while (linkMatcher.find()) {
                                         String foundHref = linkMatcher.group(1);
@@ -1023,15 +1149,11 @@ public class JhcUpdateCheckPatch {
                                         Log.d(TAG, "Channel 2 (releases.atom lookback) matched successfully! Tag=" + targetTag);
                                         break;
                                     }
-                                } else {
-                                    expConn.disconnect();
                                 }
                             } catch (Throwable expErr) {
                                 Log.w(TAG, "expanded_assets check failed for tag " + candidateTag, expErr);
                             }
                         }
-                    } else {
-                        atomConn.disconnect();
                     }
                 } catch (Throwable t) {
                     Log.e(TAG, "Channel 2 (releases.atom) failed", t);
@@ -1041,25 +1163,9 @@ public class JhcUpdateCheckPatch {
             // Channel 3 (Backup REST API): GitHub JSON API
             if (targetTag == null || downloadUrl == null) {
                 try {
-                    HttpURLConnection conn = openCleanConnection(REPO_RELEASES_API);
-                    conn.setRequestMethod("GET");
-                    conn.setRequestProperty("Accept", "application/vnd.github+json");
-                    conn.setRequestProperty("User-Agent", "MANCrimSon-Update-Checker");
-                    conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
-                    conn.setReadTimeout(READ_TIMEOUT_MS);
-
-                    int code = conn.getResponseCode();
-                    if (code == 200) {
-                        BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                        StringBuilder sb = new StringBuilder();
-                        String line;
-                        while ((line = reader.readLine()) != null) {
-                            sb.append(line);
-                        }
-                        reader.close();
-                        conn.disconnect();
-
-                        JSONArray releases = new JSONArray(sb.toString());
+                    String apiBody = httpGet(REPO_RELEASES_API, "application/vnd.github+json", "MANCrimSon-Update-Checker", CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
+                    if (apiBody != null) {
+                        JSONArray releases = new JSONArray(apiBody);
                         for (int i = 0; i < releases.length(); i++) {
                             JSONObject rel = releases.getJSONObject(i);
                             String tag = rel.optString("tag_name", "").trim();
@@ -1090,9 +1196,6 @@ public class JhcUpdateCheckPatch {
                             Log.d(TAG, "Channel 3 (GitHub API) matched successfully! Tag=" + targetTag);
                             break;
                         }
-                    } else {
-                        Log.w(TAG, "GitHub API returned " + code);
-                        conn.disconnect();
                     }
                 } catch (Throwable t) {
                     Log.w(TAG, "Channel 3 (GitHub API) check failed", t);
@@ -1101,9 +1204,12 @@ public class JhcUpdateCheckPatch {
 
             if (targetTag == null || downloadUrl == null) {
                 Log.d(TAG, "No matching APK found in releases or network unreachable");
-                if (manualCheck && context instanceof Activity) {
-                    ((Activity) context).runOnUiThread(() -> 
-                        showToast(context, getString("toast_check_failed")));
+                if (manualCheck) {
+                    Activity act = resolveLiveActivity(context);
+                    if (act != null) {
+                        act.runOnUiThread(() ->
+                            showToast(act, getString(act, "toast_check_failed")));
+                    }
                 }
                 return;
             }
@@ -1147,12 +1253,15 @@ public class JhcUpdateCheckPatch {
             final String finalChangelog = changelogUrl;
             final boolean finalIsLatest = isLatest;
 
-            if (context instanceof Activity) {
-                ((Activity) context).runOnUiThread(() -> 
-                    showDialog((Activity) context, finalTag, finalVer, finalPatchVer, finalUrl, finalChangelog, finalIsLatest));
+            Activity act = resolveLiveActivity(context);
+            if (act != null) {
+                act.runOnUiThread(() ->
+                    showDialog(act, finalTag, finalVer, finalPatchVer, finalUrl, finalChangelog, finalIsLatest));
             }
         } catch (Throwable t) {
             Log.e(TAG, "Error checking updates", t);
+        } finally {
+            IS_CHECKING.set(false);
         }
     }
 
@@ -1390,25 +1499,37 @@ public class JhcUpdateCheckPatch {
     private static boolean isDarkTheme(Activity activity) {
         if (activity == null) return true;
 
-        // 1. Morphe / ReVanced internal API via reflection
-        try {
-            Class<?> utilsClass = Class.forName("app.morphe.extension.shared.Utils");
-            Method isDarkMethod = utilsClass.getMethod("isDarkModeEnabled");
-            Object result = isDarkMethod.invoke(null);
-            if (result instanceof Boolean) {
-                return (Boolean) result;
-            }
-        } catch (Throwable ignored) {}
+        // 1. Morphe / RVX internal API via reflection
+        String[] utilsClasses = new String[] {
+            "app.morphe.extension.shared.Utils",
+            "app.morphe.extension.shared.utils.Utils"
+        };
+        for (String clsName : utilsClasses) {
+            try {
+                Class<?> utilsClass = Class.forName(clsName);
+                Method isDarkMethod = utilsClass.getMethod("isDarkModeEnabled");
+                Object result = isDarkMethod.invoke(null);
+                if (result instanceof Boolean) {
+                    return (Boolean) result;
+                }
+            } catch (Throwable ignored) {}
+        }
 
-        // 2. ThemeUtils getDialogBackgroundColor via reflection
-        try {
-            Class<?> themeUtilsClass = Class.forName("app.morphe.extension.shared.theme.ThemeUtils");
-            Method getBgMethod = themeUtilsClass.getMethod("getDialogBackgroundColor");
-            Object result = getBgMethod.invoke(null);
-            if (result instanceof Integer) {
-                return isColorDark((Integer) result);
-            }
-        } catch (Throwable ignored) {}
+        // 2. ThemeUtils / BaseThemeUtils getDialogBackgroundColor via reflection
+        String[] themeClasses = new String[] {
+            "app.morphe.extension.shared.theme.ThemeUtils",
+            "app.morphe.extension.shared.utils.BaseThemeUtils"
+        };
+        for (String clsName : themeClasses) {
+            try {
+                Class<?> themeUtilsClass = Class.forName(clsName);
+                Method getBgMethod = themeUtilsClass.getMethod("getDialogBackgroundColor");
+                Object result = getBgMethod.invoke(null);
+                if (result instanceof Integer) {
+                    return isColorDark((Integer) result);
+                }
+            } catch (Throwable ignored) {}
+        }
 
         // 3. SharedPreferences of Morphe
         try {
@@ -1478,12 +1599,21 @@ public class JhcUpdateCheckPatch {
 
             // Palette Definition (Material 3 / YouTube Clean)
             int darkCardBg = Color.parseColor("#121214");
-            try {
-                Class<?> themeUtilsClass = Class.forName("app.morphe.extension.shared.theme.ThemeUtils");
-                Method getBgMethod = themeUtilsClass.getMethod("getDialogBackgroundColor");
-                int morpheBg = (Integer) getBgMethod.invoke(null);
-                if (morpheBg != 0) darkCardBg = morpheBg;
-            } catch (Throwable ignored) {}
+            String[] dialogBgClasses = new String[] {
+                "app.morphe.extension.shared.theme.ThemeUtils",
+                "app.morphe.extension.shared.utils.BaseThemeUtils"
+            };
+            for (String clsName : dialogBgClasses) {
+                try {
+                    Class<?> themeUtilsClass = Class.forName(clsName);
+                    Method getBgMethod = themeUtilsClass.getMethod("getDialogBackgroundColor");
+                    int morpheBg = (Integer) getBgMethod.invoke(null);
+                    if (morpheBg != 0) {
+                        darkCardBg = morpheBg;
+                        break;
+                    }
+                } catch (Throwable ignored) {}
+            }
 
             final int colCardBg = dark ? darkCardBg : Color.parseColor("#FFFFFF");
             final int colCardBorder = dark ? Color.parseColor("#242428") : Color.parseColor("#E8E8EE");
@@ -1647,7 +1777,7 @@ public class JhcUpdateCheckPatch {
             textBlock.setOrientation(LinearLayout.VERTICAL);
 
             TextView titleView = new TextView(activity);
-            titleView.setText(isLatest ? getString("title_latest") : getString("title"));
+            titleView.setText(isLatest ? getString(activity, "title_latest") : getString(activity, "title"));
             titleView.setTextColor(colTitle);
             titleView.setTypeface(Typeface.DEFAULT_BOLD);
             titleView.setTextSize(18);
@@ -1683,7 +1813,7 @@ public class JhcUpdateCheckPatch {
                 patchRow.setOrientation(LinearLayout.HORIZONTAL);
 
                 TextView patchLbl = new TextView(activity);
-                patchLbl.setText(getString("info_patch_label"));
+                patchLbl.setText(getString(activity, "info_patch_label"));
                 patchLbl.setTextColor(colSubtitle);
                 patchLbl.setTextSize(12);
                 patchLbl.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
@@ -1706,14 +1836,14 @@ public class JhcUpdateCheckPatch {
             buildRow.setLayoutParams(buildRowLp);
 
             TextView buildLbl = new TextView(activity);
-            buildLbl.setText(getString("info_build_label"));
+            buildLbl.setText(getString(activity, "info_build_label"));
             buildLbl.setTextColor(colSubtitle);
             buildLbl.setTextSize(12);
             buildLbl.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
             buildRow.addView(buildLbl);
 
             TextView buildVal = new TextView(activity);
-            buildVal.setText(String.format(getString("subtitle_fmt"), tag));
+            buildVal.setText(String.format(getString(activity, "subtitle_fmt"), tag));
             buildVal.setTextColor(colTitle);
             buildVal.setTypeface(Typeface.DEFAULT_BOLD);
             buildVal.setTextSize(12);
@@ -1737,7 +1867,7 @@ public class JhcUpdateCheckPatch {
             linksRow.setLayoutParams(linksRowLp);
 
             TextView changelogBtn = new TextView(activity);
-            changelogBtn.setText(getString("info_changelog_btn"));
+            changelogBtn.setText(getString(activity, "info_changelog_btn"));
             changelogBtn.setTextColor(colAccentText);
             changelogBtn.setTextSize(11.5f);
             changelogBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1753,7 +1883,7 @@ public class JhcUpdateCheckPatch {
             linksRow.addView(bulletSep);
 
             TextView authorBtn = new TextView(activity);
-            authorBtn.setText(getString("info_github_author_btn"));
+            authorBtn.setText(getString(activity, "info_github_author_btn"));
             authorBtn.setTextColor(colAccentText);
             authorBtn.setTextSize(11.5f);
             authorBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1766,13 +1896,14 @@ public class JhcUpdateCheckPatch {
             leftCol.addView(infoCard);
 
             // 3. Primary Download Button
-            TextView downloadBtn = createButton(activity, getString("download_btn"), colPrimaryBtnBg, colPrimaryBtnText, density, 14);
+            TextView downloadBtn = createButton(activity, getString(activity, "download_btn"), colPrimaryBtnBg, colPrimaryBtnText, density, 14);
             LinearLayout.LayoutParams dlLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42, density));
             dlLp.topMargin = dp(10, density);
             downloadBtn.setLayoutParams(dlLp);
             downloadBtn.setOnClickListener(v -> {
                 dialog.dismiss();
                 openUrl(activity, downloadUrl);
+                showToast(activity, getString(activity, "toast_install_downloaded_apk"));
             });
             leftCol.addView(downloadBtn);
 
@@ -1780,7 +1911,7 @@ public class JhcUpdateCheckPatch {
 
             // 4. Obtainium Section
             TextView obtainiumLabel = new TextView(activity);
-            obtainiumLabel.setText(getString("obtainium_label"));
+            obtainiumLabel.setText(getString(activity, "obtainium_label"));
             obtainiumLabel.setTextColor(colSubtitle);
             obtainiumLabel.setTextSize(11);
             obtainiumLabel.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1795,7 +1926,7 @@ public class JhcUpdateCheckPatch {
             obRowLp.topMargin = dp(6, density);
             obtainiumRow.setLayoutParams(obRowLp);
 
-            TextView openObtainiumBtn = createSubButton(activity, getString("obtainium_open"), colButtonSurface, colButtonBorder, colButtonText, density);
+            TextView openObtainiumBtn = createSubButton(activity, getString(activity, "obtainium_open"), colButtonSurface, colButtonBorder, colButtonText, density);
             LinearLayout.LayoutParams openLp = new LinearLayout.LayoutParams(0, dp(38, density), 1.0f);
             openLp.rightMargin = dp(6, density);
             openObtainiumBtn.setLayoutParams(openLp);
@@ -1804,7 +1935,7 @@ public class JhcUpdateCheckPatch {
             });
             obtainiumRow.addView(openObtainiumBtn);
 
-            TextView importBtn = createSubButton(activity, getString("obtainium_import"), colButtonSurface, colButtonBorder, colAccentText, density);
+            TextView importBtn = createSubButton(activity, getString(activity, "obtainium_import"), colButtonSurface, colButtonBorder, colAccentText, density);
             LinearLayout.LayoutParams importLp = new LinearLayout.LayoutParams(0, dp(38, density), 1.0f);
             importBtn.setLayoutParams(importLp);
             importBtn.setOnClickListener(v -> {
@@ -1814,7 +1945,7 @@ public class JhcUpdateCheckPatch {
                     activity.startActivity(intent);
                 } catch (ActivityNotFoundException ex) {
                     openUrl(activity, OBTAINIUM_DOWNLOAD_URL);
-                    showToast(activity, getString("toast_install_obtainium"));
+                    showToast(activity, getString(activity, "toast_install_obtainium"));
                 }
             });
             obtainiumRow.addView(importBtn);
@@ -1828,7 +1959,7 @@ public class JhcUpdateCheckPatch {
             snoozeHeaderLp.topMargin = dp(12, density);
             snoozeHeader.setLayoutParams(snoozeHeaderLp);
 
-            SharedPreferences prefs = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            SharedPreferences prefs = activity.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             long curSnooze = prefs.getLong(KEY_SNOOZE_UNTIL, 0L);
             String curSkip = prefs.getString(KEY_SKIPPED_TAG, "");
             long now = System.currentTimeMillis();
@@ -1838,20 +1969,20 @@ public class JhcUpdateCheckPatch {
 
             String headerText;
             if (curSnooze == Long.MAX_VALUE) {
-                headerText = getString("status_snoozed_forever");
+                headerText = getString(activity, "status_snoozed_forever");
             } else if (isSnoozed) {
                 long diff = curSnooze - now;
                 int leftDays = (int) (diff / (24 * 60 * 60 * 1000L));
                 int leftHours = (int) ((diff % (24 * 60 * 60 * 1000L)) / (60 * 60 * 1000L));
                 if (leftDays > 0) {
-                    headerText = String.format(getString("status_snoozed_days_fmt"), leftDays);
+                    headerText = String.format(getString(activity, "status_snoozed_days_fmt"), leftDays);
                 } else {
-                    headerText = String.format(getString("status_snoozed_hours_fmt"), Math.max(1, leftHours));
+                    headerText = String.format(getString(activity, "status_snoozed_hours_fmt"), Math.max(1, leftHours));
                 }
             } else if (isSkipped) {
-                headerText = String.format(getString("status_skipped_fmt"), curSkip);
+                headerText = String.format(getString(activity, "status_skipped_fmt"), curSkip);
             } else {
-                headerText = getString("snooze_label");
+                headerText = getString(activity, "snooze_label");
             }
 
             TextView snoozeLabel = new TextView(activity);
@@ -1865,7 +1996,7 @@ public class JhcUpdateCheckPatch {
             snoozeHeader.addView(snoozeLabel);
 
             TextView resetBtn = new TextView(activity);
-            resetBtn.setText(getString("btn_reset_snooze"));
+            resetBtn.setText(getString(activity, "btn_reset_snooze"));
             resetBtn.setTextColor(colAccentText);
             resetBtn.setTextSize(11);
             resetBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1877,10 +2008,10 @@ public class JhcUpdateCheckPatch {
                     .remove(KEY_SNOOZED_TAG)
                     .remove(KEY_SKIPPED_TAG)
                     .apply();
-                snoozeLabel.setText(getString("snooze_label"));
+                snoozeLabel.setText(getString(activity, "snooze_label"));
                 snoozeLabel.setTextColor(colSubtitle);
                 resetBtn.setVisibility(View.GONE);
-                showToast(activity, getString("toast_snooze_reset"));
+                showToast(activity, getString(activity, "toast_snooze_reset"));
             });
             snoozeHeader.addView(resetBtn);
             rightCol.addView(snoozeHeader);
@@ -1896,11 +2027,11 @@ public class JhcUpdateCheckPatch {
                 int d = days[i];
                 String label;
                 if (d == -1) {
-                    label = getString("chip_forever");
+                    label = getString(activity, "chip_forever");
                 } else if (d == 30) {
-                    label = getString("chip_1mo");
+                    label = getString(activity, "chip_1mo");
                 } else {
-                    label = d + " " + getString("chip_day");
+                    label = d + " " + getString(activity, "chip_day");
                 }
                 TextView chip = createChip(activity, label, colSurface, colSurfaceBorder, colSubtitle, density);
                 chip.setGravity(Gravity.CENTER);
@@ -1918,9 +2049,9 @@ public class JhcUpdateCheckPatch {
                     snooze(activity, tag, d);
                     dialog.dismiss();
                     if (d == -1) {
-                        showToast(activity, getString("toast_snoozed_forever"));
+                        showToast(activity, getString(activity, "toast_snoozed_forever"));
                     } else {
-                        showToast(activity, String.format(getString("toast_snoozed"), label));
+                        showToast(activity, String.format(getString(activity, "toast_snoozed"), label));
                     }
                 });
                 chipsRow.addView(chip);
@@ -1929,7 +2060,7 @@ public class JhcUpdateCheckPatch {
 
             // 6. Dismiss / Skip Button
             TextView skipBtn = new TextView(activity);
-            skipBtn.setText(isLatest ? getString("btn_close") : getString("skip_btn"));
+            skipBtn.setText(isLatest ? getString(activity, "btn_close") : getString(activity, "skip_btn"));
             skipBtn.setTextColor(colSubtitle);
             skipBtn.setTextSize(12);
             skipBtn.setGravity(Gravity.CENTER);
@@ -1943,14 +2074,14 @@ public class JhcUpdateCheckPatch {
                 } else {
                     prefs.edit().putString(KEY_SKIPPED_TAG, tag).apply();
                     dialog.dismiss();
-                    showToast(activity, String.format(getString("toast_skipped"), tag));
+                    showToast(activity, String.format(getString(activity, "toast_skipped"), tag));
                 }
             });
             rightCol.addView(skipBtn);
 
             // 7. Shortcut Hint Badge
             TextView hintView = new TextView(activity);
-            hintView.setText(String.format(getString("hint_shortcut_fmt"), getSettingsBrandName(activity)));
+            hintView.setText(String.format(getString(activity, "hint_shortcut_fmt"), getSettingsBrandName(activity)));
             hintView.setTextColor(dark ? Color.parseColor("#C8C8D0") : Color.parseColor("#2E2E36"));
             hintView.setTextSize(11f);
             hintView.setGravity(Gravity.CENTER);
@@ -2104,7 +2235,7 @@ public class JhcUpdateCheckPatch {
                 context.startActivity(launchIntent);
             } else {
                 openUrl(context, OBTAINIUM_DOWNLOAD_URL);
-                showToast(context, getString("toast_install_obtainium"));
+                showToast(context, getString(context, "toast_install_obtainium"));
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to launch Obtainium", e);
@@ -2114,7 +2245,8 @@ public class JhcUpdateCheckPatch {
 
     private static void snooze(Context context, String tag, int days) {
         long snoozeTime = (days == -1) ? Long.MAX_VALUE : (System.currentTimeMillis() + (days * 86_400_000L));
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        Context appContext = (context.getApplicationContext() != null) ? context.getApplicationContext() : context;
+        SharedPreferences prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit()
             .putLong(KEY_SNOOZE_UNTIL, snoozeTime)
             .putString(KEY_SNOOZED_TAG, tag)
@@ -2219,8 +2351,32 @@ public class JhcUpdateCheckPatch {
     }
 
     // --- MULTILINGUAL DICTIONARY ---
-    private static String getString(String key) {
-        String lang = Locale.getDefault().getLanguage().toLowerCase(Locale.ROOT);
+    private static String getAppLanguage(Context context) {
+        if (context != null) {
+            try {
+                Configuration cfg = context.getResources().getConfiguration();
+                if (cfg != null) {
+                    Locale loc = null;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        if (!cfg.getLocales().isEmpty()) {
+                            loc = cfg.getLocales().get(0);
+                        }
+                    } else {
+                        @SuppressWarnings("deprecation")
+                        Locale legacyLoc = cfg.locale;
+                        loc = legacyLoc;
+                    }
+                    if (loc != null && loc.getLanguage() != null && !loc.getLanguage().isEmpty()) {
+                        return loc.getLanguage().toLowerCase(Locale.ROOT);
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+        return Locale.getDefault().getLanguage().toLowerCase(Locale.ROOT);
+    }
+
+    private static String getString(Context context, String key) {
+        String lang = getAppLanguage(context);
 
         // Ukrainian
         if (lang.equals("uk") || lang.equals("ua")) {
@@ -2233,7 +2389,6 @@ public class JhcUpdateCheckPatch {
                 case "info_changelog_btn": return emoji(0x1F4CB) + "  Список змін  ↗";
                 case "info_github_author_btn": return emoji(0x1F9D1) + "\u200D" + emoji(0x1F4BB) + "  GitHub автора  ↗";
                 case "download_btn": return "⬇️  Завантажити APK";
-                case "download_btn_root": return "⬇️  Завантажити модуль (Root)";
                 case "obtainium_label": return "ОНОВЛЕННЯ ЧЕРЕЗ OBTAINIUM:";
                 case "obtainium_open": return emoji(0x1F4F1) + "  Відкрити Obtainium";
                 case "obtainium_import": return "➕  Імпорт профілю";
@@ -2253,12 +2408,9 @@ public class JhcUpdateCheckPatch {
                 case "toast_snooze_reset": return "Паузу скинуто. Сповіщення увімкнено";
                 case "toast_skipped": return "Збірку %s пропущено";
                 case "toast_install_obtainium": return "Встановіть Obtainium для автооновлень";
+                case "toast_install_downloaded_apk": return "Після завершення завантаження встановіть завантажений APK";
                 case "update_settings_title": return "Оновлення збірки";
-                case "update_settings_summary": return "Перевірити наявність нових збірок";
-                case "shortcut_label": return "Оновити збірку";
-                case "shortcut_long_label": return "🔄  Оновити збірку";
                 case "toast_checking_updates": return "Перевірка оновлень збірки...";
-                case "toast_already_latest": return "У вас встановлена найновіша збірка";
                 case "toast_check_failed": return "Не вдалося перевірити оновлення. Перевірте мережу";
                 case "hint_shortcut_fmt": return "💡 Перевірка: Налаштування -> %s -> Оновлення збірки";
             }
@@ -2274,7 +2426,6 @@ public class JhcUpdateCheckPatch {
                 case "info_changelog_btn": return emoji(0x1F4CB) + "  Список изменений  ↗";
                 case "info_github_author_btn": return emoji(0x1F9D1) + "\u200D" + emoji(0x1F4BB) + "  GitHub автора  ↗";
                 case "download_btn": return "⬇️  Скачать APK";
-                case "download_btn_root": return "⬇️  Скачать модуль (Root)";
                 case "obtainium_label": return "ОБНОВЛЕНИЕ ЧЕРЕЗ OBTAINIUM:";
                 case "obtainium_open": return emoji(0x1F4F1) + "  Открыть Obtainium";
                 case "obtainium_import": return "➕  Импорт профиля";
@@ -2294,16 +2445,13 @@ public class JhcUpdateCheckPatch {
                 case "toast_snooze_reset": return "Пауза сброшена. Уведомления включены";
                 case "toast_skipped": return "Сборка %s пропущена";
                 case "toast_install_obtainium": return "Установите Obtainium для автообновлений";
+                case "toast_install_downloaded_apk": return "После завершения загрузки установите скачанный APK";
                 case "update_settings_title": return "Обновление сборки";
-                case "update_settings_summary": return "Проверить наличие новой версии сборки";
-                case "shortcut_label": return "Обновить сборку";
-                case "shortcut_long_label": return "🔄  Обновить сборку";
                 case "toast_checking_updates": return "Проверка обновлений сборки...";
-                case "toast_already_latest": return "У вас установлена актуальная сборка";
                 case "toast_check_failed": return "Не удалось проверить обновления. Проверьте сеть";
                 case "hint_shortcut_fmt": return "💡 Проверка: Настройки -> %s -> Обновление сборки";
             }
-        } 
+        }
         // Spanish
         else if (lang.equals("es")) {
             switch (key) {
@@ -2315,7 +2463,6 @@ public class JhcUpdateCheckPatch {
                 case "info_changelog_btn": return emoji(0x1F4CB) + "  Registro de cambios  ↗";
                 case "info_github_author_btn": return emoji(0x1F9D1) + "\u200D" + emoji(0x1F4BB) + "  GitHub del autor  ↗";
                 case "download_btn": return "⬇️  Descargar APK";
-                case "download_btn_root": return "⬇️  Descargar módulo (Root)";
                 case "obtainium_label": return "ACTUALIZACIÓN VÍA OBTAINIUM:";
                 case "obtainium_open": return emoji(0x1F4F1) + "  Abrir Obtainium";
                 case "obtainium_import": return "➕  Importar perfil";
@@ -2335,16 +2482,13 @@ public class JhcUpdateCheckPatch {
                 case "toast_snooze_reset": return "Pausa restablecida. Notificaciones activadas";
                 case "toast_skipped": return "Versión %s omitida";
                 case "toast_install_obtainium": return "Instala Obtainium para actualizaciones";
+                case "toast_install_downloaded_apk": return "Cuando termine la descarga, instala el APK descargado";
                 case "update_settings_title": return "Actualización de compilación";
-                case "update_settings_summary": return "Buscar nuevas compilaciones";
-                case "shortcut_label": return "Actualizar compilación";
-                case "shortcut_long_label": return "🔄  Actualizar compilación";
                 case "toast_checking_updates": return "Buscando actualizaciones de compilación...";
-                case "toast_already_latest": return "Tienes instalada la compilación más reciente";
                 case "toast_check_failed": return "Error al buscar actualizaciones. Comprueba la red";
                 case "hint_shortcut_fmt": return "💡 Comprobar: Ajustes -> %s -> Actualización de compilación";
             }
-        } 
+        }
         // German
         else if (lang.equals("de")) {
             switch (key) {
@@ -2356,7 +2500,6 @@ public class JhcUpdateCheckPatch {
                 case "info_changelog_btn": return emoji(0x1F4CB) + "  Changelog  ↗";
                 case "info_github_author_btn": return emoji(0x1F9D1) + "\u200D" + emoji(0x1F4BB) + "  GitHub des Autors  ↗";
                 case "download_btn": return "⬇️  APK herunterladen";
-                case "download_btn_root": return "⬇️  Modul herunterladen (Root)";
                 case "obtainium_label": return "AKTUALISIERUNG ÜBER OBTAINIUM:";
                 case "obtainium_open": return emoji(0x1F4F1) + "  Obtainium öffnen";
                 case "obtainium_import": return "➕  Profil importieren";
@@ -2376,12 +2519,9 @@ public class JhcUpdateCheckPatch {
                 case "toast_snooze_reset": return "Pause zurückgesetzt. Benachrichtigungen aktiviert";
                 case "toast_skipped": return "Build %s übersprungen";
                 case "toast_install_obtainium": return "Installiere Obtainium für Updates";
+                case "toast_install_downloaded_apk": return "Installiere die heruntergeladene APK nach Abschluss des Downloads";
                 case "update_settings_title": return "Build-Update";
-                case "update_settings_summary": return "Nach neuen Builds suchen";
-                case "shortcut_label": return "Build aktualisieren";
-                case "shortcut_long_label": return "🔄  Build aktualisieren";
                 case "toast_checking_updates": return "Suche nach Build-Updates...";
-                case "toast_already_latest": return "Sie haben den neuesten Build installiert";
                 case "toast_check_failed": return "Fehler bei der Update-Suche. Netzwerk prüfen";
                 case "hint_shortcut_fmt": return "💡 Prüfung: Einstellungen -> %s -> Build-Update";
             }
@@ -2397,7 +2537,6 @@ public class JhcUpdateCheckPatch {
             case "info_changelog_btn": return emoji(0x1F4CB) + "  Changelog  ↗";
             case "info_github_author_btn": return emoji(0x1F9D1) + "\u200D" + emoji(0x1F4BB) + "  Author GitHub  ↗";
             case "download_btn": return "⬇️  Download APK";
-            case "download_btn_root": return "⬇️  Download Module (Root)";
             case "obtainium_label": return "UPDATE VIA OBTAINIUM:";
             case "obtainium_open": return emoji(0x1F4F1) + "  Open Obtainium";
             case "obtainium_import": return "➕  Import Profile";
@@ -2417,17 +2556,14 @@ public class JhcUpdateCheckPatch {
             case "toast_snooze_reset": return "Pause reset. Notifications enabled";
             case "toast_skipped": return "Build %s skipped";
             case "toast_install_obtainium": return "Install Obtainium for auto-updates";
+            case "toast_install_downloaded_apk": return "Once the download finishes, install the downloaded APK";
             case "update_settings_title": return "Build update";
-            case "update_settings_summary": return "Check for new builds";
-            case "shortcut_label": return "Update Build";
-            case "shortcut_long_label": return "🔄  Update Build";
             case "toast_checking_updates": return "Checking for build updates...";
-            case "toast_already_latest": return "You have the latest build installed";
             case "toast_check_failed": return "Failed to check for updates. Check your network";
             case "hint_shortcut_fmt": return "💡 Check: Settings -> %s -> Build update";
             default: return key;
         }
-     }
+    }
 
     private static class MaxHeightScrollView extends ScrollView {
         private int maxHeight = -1;
