@@ -473,11 +473,11 @@ public class JhcUpdateCheckPatch {
         int count = group.getPreferenceCount();
         for (int i = 0; i < count; i++) {
             Preference p = group.getPreference(i);
-            if (p == null) continue;
-            if (p instanceof PreferenceGroup) {
-                Preference nested = findSampleItemPreference((PreferenceGroup) p);
+            if (p == null || PREF_KEY_UPDATE.equals(p.getKey())) continue;
+            if (p instanceof PreferenceCategory) {
+                Preference nested = findSampleItemPreference((PreferenceCategory) p);
                 if (nested != null) return nested;
-            } else if (!PREF_KEY_UPDATE.equals(p.getKey())) {
+            } else {
                 return p;
             }
         }
