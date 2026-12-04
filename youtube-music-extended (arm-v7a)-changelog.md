@@ -1,6 +1,6 @@
 ## YouTube Music ReVanced Extended
-* **Version:** v9.40.51 (p1.59.0 b520)
-* **Release:** [#520](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/tag/520)
+* **Version:** v9.40.51 (p1.59.0 b521)
+* **Release:** [#521](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/tag/521)
 
 ### Release Notes:
 YouTube-Extended: 21.39.525  

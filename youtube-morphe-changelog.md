@@ -1,6 +1,6 @@
 ## YouTube Morphe
-* **Version:** v21.35.448 (p2.5.0-dualvot.8.5.4 b520)
-* **Release:** [#520](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/tag/520)
+* **Version:** v21.35.448 (p2.5.0-dualvot.8.5.4 b521)
+* **Release:** [#521](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/tag/521)
 
 ### Release Notes:
 YouTube-Extended: 21.39.525  
