@@ -815,22 +815,18 @@ check_sig() {
 	fi
 }
 
-build_rv() {
+prepare_stock_apk() {
 	eval "declare -A args=${1#*=}"
+	local out_file=$2
+	local list_patches_file=$3
 	local version="" pkg_name=""
-	local mode_arg=${args[build_mode]} version_mode=${args[version]}
-	local app_name=${args[app_name]}
-	local app_name_l=${app_name,,}
-	app_name_l=${app_name_l// /-}
+	local version_mode=${args[version]}
 	local table=${args[table]}
 	local dl_from=${args[dl_from]}
 	local arch=${args[arch]}
 	local arch_f="${arch// /}"
-
-	local p_patcher_args=()
-	if [ "${args[excluded_patches]}" ]; then p_patcher_args+=("$(join_args "${args[excluded_patches]}" -d)"); fi
-	if [ "${args[included_patches]}" ]; then p_patcher_args+=("$(join_args "${args[included_patches]}" -e)"); fi
-	[ "${args[exclusive_patches]}" = true ] && p_patcher_args+=("--exclusive")
+	local cli_jar=${args[cli]}
+	local patches_jar=${args[ptjar]}
 
 	local tried_dl=()
 	if [ "${args[pkg_name]}" ]; then
@@ -850,46 +846,48 @@ build_rv() {
 	fi
 
 	if [ -z "$pkg_name" ]; then
-		epr "empty pkg name, not building ${table}."
+		epr "empty pkg name, cannot prepare ${table}."
+		echo "${table}: failed to resolve package name" >>"${TEMP_DIR}/missing_stock"
 		mark_failed "$table"
-		abort "empty pkg name, not building ${table}."
+		return 1
 	fi
 	pr "Package name of '${table}' is '$pkg_name'"
-	local list_patches
 
+	local list_patches
 	local is_experimental="false"
 	if [ "$version_mode" = "experimental" ]; then is_experimental="true"; fi
-	list_patches=$(patches_list "$cli_jar" "$patches_jar" "$pkg_name" "$is_experimental") || { mark_failed "$table"; abort "patches_list failed for ${table}"; }
-	local get_latest_ver=false
+	if ! list_patches=$(patches_list "$cli_jar" "$patches_jar" "$pkg_name" "$is_experimental"); then
+		echo "${table}: patches_list failed for ${pkg_name}" >>"${TEMP_DIR}/missing_stock"
+		mark_failed "$table"
+		return 1
+	fi
+	printf '%s\n' "$list_patches" >"$list_patches_file"
+
+	local get_latest_ver=false force_version=false
 	if isoneof "$version_mode" "auto" "experimental"; then
 		if ! version=$(get_patch_last_supported_ver "$list_patches" "$pkg_name" "${args[included_patches]}" "$is_experimental"); then
 			epr "get_patch_last_supported_ver failed '$list_patches'"
+			echo "${table}: failed to determine supported version for ${pkg_name}" >>"${TEMP_DIR}/missing_stock"
 			mark_failed "$table"
-			abort "get_patch_last_supported_ver failed for ${table}"
+			return 1
 		elif [ -z "$version" ]; then get_latest_ver="true"; fi
 	elif [ "$version_mode" = "latest" ]; then
 		get_latest_ver="true"
-		p_patcher_args+=("-f")
+		force_version="true"
 	else
 		version=$version_mode
-		p_patcher_args+=("-f")
+		force_version="true"
 	fi
-	if [ $get_latest_ver = "true" ]; then
+	if [ "$get_latest_ver" = "true" ]; then
+		local pkgvers
 		pkgvers=$(get_"${dl_from}"_vers)
 		version=$(get_highest_ver <<<"$pkgvers") || version=$(head -1 <<<"$pkgvers")
 	fi
 	if [ -z "$version" ]; then
-		epr "empty version, not building ${table}."
+		epr "empty version, cannot prepare ${table}."
+		echo "${table}: empty version for ${pkg_name}" >>"${TEMP_DIR}/missing_stock"
 		mark_failed "$table"
-		abort "empty version, not building ${table}."
-	fi
-
-	if [ "$mode_arg" = module ]; then
-		build_mode_arr=(module)
-	elif [ "$mode_arg" = apk ]; then
-		build_mode_arr=(apk)
-	elif [ "$mode_arg" = both ]; then
-		build_mode_arr=(apk module)
+		return 1
 	fi
 
 	pr "Choosing version '${version}' for ${table}"
@@ -900,7 +898,7 @@ build_rv() {
 		for dl_p in "${DL_SRCS[@]}"; do
 			if [ -z "${args[${dl_p}_dlurl]}" ]; then continue; fi
 			pr "Downloading '${table}' from '${dl_p}'"
-			if ! isoneof $dl_p "${tried_dl[@]}"; then
+			if ! isoneof "$dl_p" ${tried_dl[@]+"${tried_dl[@]}"}; then
 				if ! get_${dl_p}_resp "${args[${dl_p}_dlurl]}"; then
 					epr "ERROR: Could not get '${table}' from '${dl_p}'"
 					continue
@@ -914,26 +912,13 @@ build_rv() {
 		done
 		if [ ! -f "$stock_apk" ]; then
 			epr "Stock apk not found ($stock_apk)"
+			echo "${table}: ${pkg_name} v${version_f} (${arch_f}) -> ${stock_apk}" >>"${TEMP_DIR}/missing_stock"
 			mark_failed "$table"
-			abort "Stock apk not found ($stock_apk)"
+			return 1
 		fi
 	else
 		pr "Using cached stock apk for '${table}': '${stock_apk}'"
 	fi
-	# Upsert (by table), not append: the manifest lives inside STOCK_CACHE_DIR
-	# itself and round-trips through the same CI cache as the apks, so it's
-	# never reset between runs (see build.sh) - only *this* table's own line
-	# gets replaced. A table config_update() decided didn't need rebuilding
-	# is never touched here, so its previous entry (still the correct file)
-	# survives the prune step below; only a table's own superseded old
-	# filename gets dropped, once that table is actually rebuilt with a new
-	# version. Blindly appending on every run, or truncating the manifest at
-	# the start of every run, both get this wrong: appending never forgets a
-	# superseded version, and truncating makes any table config_update()
-	# skipped that run look "unwanted" and prunes its still-current apk.
-	awk -v p="${table}: " 'index($0, p) != 1' "${STOCK_CACHE_DIR}/.manifest" 2>/dev/null >"${STOCK_CACHE_DIR}/.manifest.tmp" || :
-	mv -f "${STOCK_CACHE_DIR}/.manifest.tmp" "${STOCK_CACHE_DIR}/.manifest"
-	echo "${table}: ${stock_apk}" >>"${STOCK_CACHE_DIR}/.manifest"
 
 	local sig_op
 	if [ -f "${stock_apk}.apkm" ]; then
@@ -944,8 +929,9 @@ build_rv() {
 				epr "Not building $table, apk signature mismatch '$a': $sig_op"
 				rm -f "$stock_apk" "${stock_apk}.apkm" 2>/dev/null || :
 				rm -rf "${stock_apk}-zip" 2>/dev/null || :
+				echo "${table}: signature mismatch for ${stock_apk} ($a)" >>"${TEMP_DIR}/missing_stock"
 				mark_failed "$table"
-				abort "Apk signature mismatch for $table ($a): $sig_op"
+				return 1
 			fi
 		done
 		rm -rf "${stock_apk}-zip" || :
@@ -953,9 +939,172 @@ build_rv() {
 		if ! sig_op=$(check_sig "$stock_apk" "$pkg_name" 2>&1); then
 			epr "Not building $table, apk signature mismatch '$stock_apk': $sig_op"
 			rm -f "$stock_apk" "${stock_apk}.apkm" 2>/dev/null || :
+			echo "${table}: signature mismatch for ${stock_apk}" >>"${TEMP_DIR}/missing_stock"
 			mark_failed "$table"
-			abort "Apk signature mismatch for $table: $sig_op"
+			return 1
 		fi
+	fi
+
+	# Upsert (by table) only after signature verification succeeds: the manifest
+	# lives inside STOCK_CACHE_DIR and round-trips through the CI cache, so only
+	# this table's own superseded filename gets replaced for the prune step.
+	awk -v p="${table}: " 'index($0, p) != 1' "${STOCK_CACHE_DIR}/.manifest" 2>/dev/null >"${STOCK_CACHE_DIR}/.manifest.tmp" || :
+	mv -f "${STOCK_CACHE_DIR}/.manifest.tmp" "${STOCK_CACHE_DIR}/.manifest"
+	echo "${table}: ${stock_apk}" >>"${STOCK_CACHE_DIR}/.manifest"
+
+	args[resolved_pkg_name]="$pkg_name"
+	args[resolved_version]="$version"
+	args[resolved_stock_apk]="$stock_apk"
+	args[list_patches_file]="$list_patches_file"
+	args[force_version]="$force_version"
+	declare -p args >"$out_file"
+	return 0
+}
+
+build_rv() {
+	eval "declare -A args=${1#*=}"
+	local version="" pkg_name=""
+	local mode_arg=${args[build_mode]} version_mode=${args[version]}
+	local app_name=${args[app_name]}
+	local app_name_l=${app_name,,}
+	app_name_l=${app_name_l// /-}
+	local table=${args[table]}
+	local dl_from=${args[dl_from]}
+	local arch=${args[arch]}
+	local arch_f="${arch// /}"
+	local cli_jar=${args[cli]}
+	local patches_jar=${args[ptjar]}
+
+	local p_patcher_args=()
+	if [ "${args[excluded_patches]}" ]; then p_patcher_args+=("$(join_args "${args[excluded_patches]}" -d)"); fi
+	if [ "${args[included_patches]}" ]; then p_patcher_args+=("$(join_args "${args[included_patches]}" -e)"); fi
+	[ "${args[exclusive_patches]}" = true ] && p_patcher_args+=("--exclusive")
+
+	local list_patches version_f stock_apk
+	if [ -n "${args[resolved_stock_apk]-}" ]; then
+		pkg_name="${args[resolved_pkg_name]}"
+		version="${args[resolved_version]}"
+		version_f=${version// /}
+		version_f=${version_f#v}
+		stock_apk="${args[resolved_stock_apk]}"
+		list_patches=$(cat "${args[list_patches_file]}")
+		if [ "${args[force_version]-}" = "true" ]; then
+			p_patcher_args+=("-f")
+		fi
+	else
+		local tried_dl=()
+		if [ "${args[pkg_name]}" ]; then
+			pkg_name="${args[pkg_name]}"
+		else
+			for dl_p in "${DL_SRCS[@]}"; do
+				if [ -z "${args[${dl_p}_dlurl]}" ]; then continue; fi
+				if ! get_${dl_p}_resp "${args[${dl_p}_dlurl]}" || ! pkg_name=$(get_"${dl_p}"_pkg_name); then
+					args[${dl_p}_dlurl]=""
+					epr "ERROR: Could not find ${table} in ${dl_p}"
+					continue
+				fi
+				tried_dl+=("$dl_p")
+				dl_from=$dl_p
+				break
+			done
+		fi
+
+		if [ -z "$pkg_name" ]; then
+			epr "empty pkg name, not building ${table}."
+			mark_failed "$table"
+			abort "empty pkg name, not building ${table}."
+		fi
+		pr "Package name of '${table}' is '$pkg_name'"
+
+		local is_experimental="false"
+		if [ "$version_mode" = "experimental" ]; then is_experimental="true"; fi
+		list_patches=$(patches_list "$cli_jar" "$patches_jar" "$pkg_name" "$is_experimental") || { mark_failed "$table"; abort "patches_list failed for ${table}"; }
+		local get_latest_ver=false
+		if isoneof "$version_mode" "auto" "experimental"; then
+			if ! version=$(get_patch_last_supported_ver "$list_patches" "$pkg_name" "${args[included_patches]}" "$is_experimental"); then
+				epr "get_patch_last_supported_ver failed '$list_patches'"
+				mark_failed "$table"
+				abort "get_patch_last_supported_ver failed for ${table}"
+			elif [ -z "$version" ]; then get_latest_ver="true"; fi
+		elif [ "$version_mode" = "latest" ]; then
+			get_latest_ver="true"
+			p_patcher_args+=("-f")
+		else
+			version=$version_mode
+			p_patcher_args+=("-f")
+		fi
+		if [ $get_latest_ver = "true" ]; then
+			pkgvers=$(get_"${dl_from}"_vers)
+			version=$(get_highest_ver <<<"$pkgvers") || version=$(head -1 <<<"$pkgvers")
+		fi
+		if [ -z "$version" ]; then
+			epr "empty version, not building ${table}."
+			mark_failed "$table"
+			abort "empty version, not building ${table}."
+		fi
+
+		pr "Choosing version '${version}' for ${table}"
+		version_f=${version// /}
+		version_f=${version_f#v}
+		stock_apk="${STOCK_CACHE_DIR}/${pkg_name}-${version_f}-${arch_f}.apk"
+		if [ ! -f "$stock_apk" ]; then
+			for dl_p in "${DL_SRCS[@]}"; do
+				if [ -z "${args[${dl_p}_dlurl]}" ]; then continue; fi
+				pr "Downloading '${table}' from '${dl_p}'"
+				if ! isoneof "$dl_p" ${tried_dl[@]+"${tried_dl[@]}"}; then
+					if ! get_${dl_p}_resp "${args[${dl_p}_dlurl]}"; then
+						epr "ERROR: Could not get '${table}' from '${dl_p}'"
+						continue
+					fi
+				fi
+				if ! dl_${dl_p} "${args[${dl_p}_dlurl]}" "$version" "$stock_apk" "$arch" "${args[dpi]}" "$get_latest_ver"; then
+					epr "ERROR: Could not download '${table}' from '${dl_p}' with version '${version}', arch '${arch}', dpi '${args[dpi]}'"
+					continue
+				fi
+				break
+			done
+			if [ ! -f "$stock_apk" ]; then
+				epr "Stock apk not found ($stock_apk)"
+				mark_failed "$table"
+				abort "Stock apk not found ($stock_apk)"
+			fi
+		else
+			pr "Using cached stock apk for '${table}': '${stock_apk}'"
+		fi
+		awk -v p="${table}: " 'index($0, p) != 1' "${STOCK_CACHE_DIR}/.manifest" 2>/dev/null >"${STOCK_CACHE_DIR}/.manifest.tmp" || :
+		mv -f "${STOCK_CACHE_DIR}/.manifest.tmp" "${STOCK_CACHE_DIR}/.manifest"
+		echo "${table}: ${stock_apk}" >>"${STOCK_CACHE_DIR}/.manifest"
+
+		local sig_op
+		if [ -f "${stock_apk}.apkm" ]; then
+			rm -rf "${stock_apk}-zip" || :
+			unzip -j "${stock_apk}.apkm" -d "${stock_apk}-zip" >/dev/null
+			for a in "${stock_apk}"-zip/*.apk; do
+				if ! sig_op=$(check_sig "$a" "$pkg_name" 2>&1); then
+					epr "Not building $table, apk signature mismatch '$a': $sig_op"
+					rm -f "$stock_apk" "${stock_apk}.apkm" 2>/dev/null || :
+					rm -rf "${stock_apk}-zip" 2>/dev/null || :
+					mark_failed "$table"
+					abort "Apk signature mismatch for $table ($a): $sig_op"
+				fi
+			done
+			rm -rf "${stock_apk}-zip" || :
+		else
+			if ! sig_op=$(check_sig "$stock_apk" "$pkg_name" 2>&1); then
+				epr "Not building $table, apk signature mismatch '$stock_apk': $sig_op"
+				rm -f "$stock_apk" "${stock_apk}.apkm" 2>/dev/null || :
+				mark_failed "$table"
+				abort "Apk signature mismatch for $table: $sig_op"
+			fi
+		fi
+	fi
+
+	if [ "$mode_arg" = module ]; then
+		build_mode_arr=(module)
+	elif [ "$mode_arg" = apk ]; then
+		build_mode_arr=(apk)
+	elif [ "$mode_arg" = both ]; then
+		build_mode_arr=(apk module)
 	fi
 
 	local microg_patch

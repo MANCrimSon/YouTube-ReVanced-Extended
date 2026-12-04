@@ -56,19 +56,14 @@ fi
 if ((COMPRESSION_LEVEL > 9)) || ((COMPRESSION_LEVEL < 0)); then abort "compression-level must be within 0-9"; fi
 
 rm -rf module/bin/*/tmp.*
-rm -f "$TEMP_DIR/cli.md" "$TEMP_DIR/patches.md" "$TEMP_DIR/failed" "$TEMP_DIR/skipped"
+rm -f "$TEMP_DIR/cli.md" "$TEMP_DIR/patches.md" "$TEMP_DIR/failed" "$TEMP_DIR/skipped" "$TEMP_DIR/missing_stock" "$TEMP_DIR"/job-*.args "$TEMP_DIR"/patches-list-*.txt
 for file in "$TEMP_DIR"/*/changelog.md; do
 	[ -f "$file" ] && : >"$file"
 done
 : >"$TEMP_DIR/failed"
+: >"$TEMP_DIR/missing_stock"
 
-mkdir -p ${MODULE_TEMPLATE_DIR}/bin/arm64 ${MODULE_TEMPLATE_DIR}/bin/arm ${MODULE_TEMPLATE_DIR}/bin/x86 ${MODULE_TEMPLATE_DIR}/bin/x64
-gh_dl "${MODULE_TEMPLATE_DIR}/bin/arm64/cmpr" "https://github.com/j-hc/cmpr/releases/latest/download/cmpr-arm64-v8a"
-gh_dl "${MODULE_TEMPLATE_DIR}/bin/arm/cmpr" "https://github.com/j-hc/cmpr/releases/latest/download/cmpr-armeabi-v7a"
-gh_dl "${MODULE_TEMPLATE_DIR}/bin/x86/cmpr" "https://github.com/j-hc/cmpr/releases/latest/download/cmpr-x86"
-gh_dl "${MODULE_TEMPLATE_DIR}/bin/x64/cmpr" "https://github.com/j-hc/cmpr/releases/latest/download/cmpr-x86_64"
-
-idx=0
+JOB_ARGS_LIST=()
 for table_name in $(toml_get_table_names); do
 	if [ -z "$table_name" ]; then continue; fi
 	tt=$(toml_get_table "$table_name")
@@ -76,10 +71,6 @@ for table_name in $(toml_get_table_names); do
 	vtf "$enabled" "enabled"
 	if [ "$enabled" = false ]; then continue; fi
 	if [ -n "${ONLY_TABLES:-}" ] && ! isoneof "$table_name" ${ONLY_TABLES//,/ }; then continue; fi
-	if ((idx >= PARALLEL_JOBS)); then
-		wait -n
-		idx=$((idx - 1))
-	fi
 
 	declare -A app_args=()
 	patches_src=$(toml_get "$tt" patches-source) || patches_src=$DEF_PATCHES_SRC
@@ -152,26 +143,60 @@ for table_name in $(toml_get_table_names); do
 		app_args[arch]="arm64-v8a"
 		module_prop_name_b=${app_args[module_prop_name]}
 		app_args[module_prop_name]="${module_prop_name_b}-arm64"
-		idx=$((idx + 1))
-		build_rv "$(declare -p app_args)" &
+		JOB_ARGS_LIST+=("$(declare -p app_args)")
+
 		app_args[table]="$table_name (arm-v7a)"
 		app_args[arch]="arm-v7a"
 		app_args[module_prop_name]="${module_prop_name_b}-arm"
-		if ((idx >= PARALLEL_JOBS)); then
-			wait -n
-			idx=$((idx - 1))
-		fi
-		idx=$((idx + 1))
-		build_rv "$(declare -p app_args)" &
+		JOB_ARGS_LIST+=("$(declare -p app_args)")
 	else
 		if [ "${app_args[arch]}" = "arm64-v8a" ]; then
 			app_args[module_prop_name]="${app_args[module_prop_name]}-arm64"
 		elif [ "${app_args[arch]}" = "arm-v7a" ]; then
 			app_args[module_prop_name]="${app_args[module_prop_name]}-arm"
 		fi
-		idx=$((idx + 1))
-		build_rv "$(declare -p app_args)" &
+		JOB_ARGS_LIST+=("$(declare -p app_args)")
 	fi
+done
+
+# Stage 1: Preflight check — resolve, download, and verify all required stock APKs
+# before starting any patching so missing APKs fail fast with a complete list.
+pr "Preflight: verifying required stock APKs for ${#JOB_ARGS_LIST[@]} target(s)..."
+PREPARED_JOBS=()
+job_idx=0
+for job_args in "${JOB_ARGS_LIST[@]}"; do
+	job_idx=$((job_idx + 1))
+	job_file="${TEMP_DIR}/job-${job_idx}.args"
+	patches_list_file="${TEMP_DIR}/patches-list-${job_idx}.txt"
+	if prepare_stock_apk "$job_args" "$job_file" "$patches_list_file"; then
+		PREPARED_JOBS+=("$job_file")
+	fi
+done
+
+if [ -s "$TEMP_DIR/missing_stock" ]; then
+	epr "Preflight check failed! Missing or invalid stock APK(s):"
+	while IFS= read -r line; do
+		epr "  - $line"
+	done <"$TEMP_DIR/missing_stock"
+	abort "Aborted before patching: missing or invalid required stock APK(s)."
+fi
+pr "Preflight passed: all ${#PREPARED_JOBS[@]} required stock APK(s) are ready."
+
+mkdir -p ${MODULE_TEMPLATE_DIR}/bin/arm64 ${MODULE_TEMPLATE_DIR}/bin/arm ${MODULE_TEMPLATE_DIR}/bin/x86 ${MODULE_TEMPLATE_DIR}/bin/x64
+gh_dl "${MODULE_TEMPLATE_DIR}/bin/arm64/cmpr" "https://github.com/j-hc/cmpr/releases/latest/download/cmpr-arm64-v8a"
+gh_dl "${MODULE_TEMPLATE_DIR}/bin/arm/cmpr" "https://github.com/j-hc/cmpr/releases/latest/download/cmpr-armeabi-v7a"
+gh_dl "${MODULE_TEMPLATE_DIR}/bin/x86/cmpr" "https://github.com/j-hc/cmpr/releases/latest/download/cmpr-x86"
+gh_dl "${MODULE_TEMPLATE_DIR}/bin/x64/cmpr" "https://github.com/j-hc/cmpr/releases/latest/download/cmpr-x86_64"
+
+# Stage 2: Patch APKs and pack modules
+idx=0
+for job_file in "${PREPARED_JOBS[@]}"; do
+	if ((idx >= PARALLEL_JOBS)); then
+		wait -n
+		idx=$((idx - 1))
+	fi
+	idx=$((idx + 1))
+	build_rv "$(cat "$job_file")" &
 done
 wait
 _clean_tmp
