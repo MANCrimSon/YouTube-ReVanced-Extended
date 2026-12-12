@@ -7,7 +7,7 @@ Automated builds of modified **YouTube** and **YouTube Music** – on two patch 
 Every build ships in two flavors – **NonRoot** (a plain APK) and **Root** (a Magisk/KernelSU/APatch module) – and gets
 rebuilt automatically as soon as new patches are released.
 
-Supports seamless **In-App Updates** and one-tap **Obtainium** auto-update profiles.
+Supports seamless **In-App Updates** and one-tap **Obtainium / ObtainX** auto-update profiles.
 
 <!--release--><a href="../../releases/latest"><img src="https://img.shields.io/badge/release-v528-blue" alt="Latest release"></a><!--/release--> <!--downloads--><a href="../../releases"><img src="https://img.shields.io/badge/downloads-1.0M-success" alt="Downloads"></a><!--/downloads-->
 
@@ -17,10 +17,10 @@ The links below always point straight at the file, kept up to date automatically
 in [**Releases**](../../releases)). YouTube Music ships two architectures – pick the one matching your device.
 
 > [!TIP]
-> **Using [Obtainium](https://github.com/ImranR98/Obtainium)?**  
-> Tap **Import** in the table on your Android device to automatically add the app's update profile directly into Obtainium.
+> **Using [Obtainium](https://github.com/ImranR98/Obtainium) or [ObtainX](https://github.com/bikram-agarwal/ObtainX)?**  
+> Tap **Import** in the table on your Android device to automatically add the app's update profile directly into Obtainium / ObtainX.
 
-| App | NonRoot<br>(APK / Obtainium) | Root<br>(module) |
+| App | NonRoot<br>(APK / Obtainium / ObtainX) | Root<br>(module) |
 | :---: | :---: | :---: |
 | **YouTube**<br>RVX (VoT) | <!--yt-rvx-apk-->[universal](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/download/528/youtube-revanced-extended-v21.39.525-all.apk)<!--/yt-rvx-apk--><br><br>[Import](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22anddea.youtube%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMANCrimSon%2FYouTube-ReVanced-Extended%22%2C%22author%22%3A%22MANCrimSon%22%2C%22name%22%3A%22YouTube%20RVX%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22versionDetection%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Eyoutube-revanced-extended%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Afalse%2C%5C%22appName%5C%22%3A%5C%22YouTube%20RVX%5C%22%7D%22%7D) | <!--yt-rvx-zip-->[universal](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/download/528/youtube-revanced-extended-module-v21.39.525-all.zip)<!--/yt-rvx-zip--> |
 | **YouTube Music**<br>RVX | <!--ytm-rvx-apk-arm64-->[arm64&#8209;v8a](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/download/528/youtube-music-revanced-extended-v9.40.51-arm64-v8a.apk)<!--/ytm-rvx-apk-arm64--><br><!--ytm-rvx-apk-armv7-->[arm&#8209;v7a](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/download/528/youtube-music-revanced-extended-v9.40.51-arm-v7a.apk)<!--/ytm-rvx-apk-armv7--><br><br>[Import](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22anddea.youtube.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMANCrimSon%2FYouTube-ReVanced-Extended%22%2C%22author%22%3A%22MANCrimSon%22%2C%22name%22%3A%22YT%20Music%20RVX%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22versionDetection%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Eyoutube-music-revanced-extended%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22appName%5C%22%3A%5C%22YT%20Music%20RVX%5C%22%7D%22%7D) | <!--ytm-rvx-zip-arm64-->[arm64&#8209;v8a](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/download/528/youtube-music-revanced-extended-module-v9.40.51-arm64-v8a.zip)<!--/ytm-rvx-zip-arm64--><br><!--ytm-rvx-zip-armv7-->[arm&#8209;v7a](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/download/528/youtube-music-revanced-extended-module-v9.40.51-arm-v7a.zip)<!--/ytm-rvx-zip-armv7--> |
@@ -32,13 +32,11 @@ in [**Releases**](../../releases)). YouTube Music ships two architectures – pi
 <details>
 <summary><b>Installation & Updating Guide</b></summary>
 
-#### Installation
-**1.** Install [**MicroG RE**](https://github.com/MorpheApp/MicroG-RE/releases) ([Import into Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.revanced.android.gms%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMorpheApp%2FMicroG-RE%22%2C%22author%22%3A%22MorpheApp%22%2C%22name%22%3A%22MicroG%20RE%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Emicrog%28%3F%21.%2Anoicon%29%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D)) *(required to run without Root and sign into your Google account)*.  
-**2.** Install the matching app: download the APK from the table above, or simply tap **[Import]** to install and manage updates directly via Obtainium.
+*For installation and auto-updates, you can use [**Obtainium**](https://github.com/ImranR98/Obtainium) or [**ObtainX**](https://github.com/bikram-agarwal/ObtainX) — the app automatically downloads and tracks new GitHub releases via the **Import** links in the table above.*
 
-#### Updating
-• **In-App Updater:** Check for updates directly inside the app (`Settings` → `RVX` / `Morphe` → `Build update`). Features: version comparison, changelog preview, direct APK download, and snooze.  
-• **Via Obtainium (Auto-updates):** Install [**Obtainium**](https://github.com/ImranR98/Obtainium) and tap the **[Import]** links in the main Download table above to add automatic update profiles directly on your Android device.
+**1.** Install [**MicroG RE**](https://github.com/MorpheApp/MicroG-RE/releases) ([Import into Obtainium / ObtainX](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.revanced.android.gms%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMorpheApp%2FMicroG-RE%22%2C%22author%22%3A%22MorpheApp%22%2C%22name%22%3A%22MicroG%20RE%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Emicrog%28%3F%21.%2Anoicon%29%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D)) — required to run without Root and sign into your Google account.  
+**2.** Download the APK from the table above for manual installation, or tap **Import** to install and enable auto-updates via Obtainium / ObtainX.  
+**3.** You can update the build directly inside the app (`Settings` → `RVX` / `Morphe` → `Build update`) or automatically via Obtainium / ObtainX.
 
 </details>
 
@@ -48,14 +46,14 @@ in [**Releases**](../../releases)). YouTube Music ships two architectures – pi
 ### RVX – YouTube & YouTube Music
 
 **Method 1: Spoof video streams (Recommended)**  
-**1.** Go to `Settings` → `RVX` → `Miscellaneous` → `Spoof video streams`.  
+**1.** Go to `Settings` → `RVX` → `Advanced`.  
 **2.** Turn **OFF** `PoToken provider`.  
-**3.** Turn **ON** `Spoof video streams` and select a suitable default client.  
+**3.** Turn **ON** `Spoof video streams` *(on YouTube: `Spoof video streams` → `Spoof video streams`)* and select a suitable default client.  
 **4.** Restart the app.
 
 **Method 2: Built-in PoToken (Fallback)**  
-**1.** Go to `Settings` → `RVX` → `Miscellaneous` → `Spoof video streams`.  
-**2.** Turn **OFF** `Spoof video streams`.  
+**1.** Go to `Settings` → `RVX` → `Advanced`.  
+**2.** Turn **OFF** `Spoof video streams` *(on YouTube: `Spoof video streams` → `Spoof video streams`)*.  
 **3.** Turn **ON** `PoToken provider`.  
 **4.** Restart the app *(if buffering persists, force stop **MicroG RE** in Android system settings)*.
 
@@ -67,14 +65,14 @@ in [**Releases**](../../releases)). YouTube Music ships two architectures – pi
 ### Morphe – YouTube & YouTube Music
 
 **Method 1: Spoof video streams (Recommended)**  
-**1.** Go to `Settings` → `Morphe` → `Miscellaneous`.  
+**1.** Go to `Settings` → `Morphe` → `Advanced`.  
 **2.** Turn **OFF** `PoToken provider` → `External PoToken provider`.  
 **3.** Turn **ON** `Spoof video streams` → `Spoof video streams` and select a default client.  
 **4.** Restart the app.
 
 **Method 2: External PoToken via PotHelper (Fallback)**  
-**1.** Install [**PotHelper**](https://github.com/MorpheApp/PotHelper/releases/latest) ([Import into Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.morphe.pot.helper%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMorpheApp%2FPotHelper%22%2C%22author%22%3A%22MorpheApp%22%2C%22name%22%3A%22PotHelper%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%7D%22%7D)).  
-**2.** Go to `Settings` → `Morphe` → `Miscellaneous`.  
+**1.** Install [**PotHelper**](https://github.com/MorpheApp/PotHelper/releases/latest) ([Import into Obtainium / ObtainX](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.morphe.pot.helper%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMorpheApp%2FPotHelper%22%2C%22author%22%3A%22MorpheApp%22%2C%22name%22%3A%22PotHelper%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%7D%22%7D)).  
+**2.** Go to `Settings` → `Morphe` → `Advanced`.  
 **3.** Turn **OFF** `Spoof video streams` → `Spoof video streams`.  
 **4.** Turn **ON** `PoToken provider` → `External PoToken provider`.  
 **5.** Restart the app.
@@ -113,7 +111,7 @@ Open `KernelSU App` → `Superuser` → select target app (**YouTube** / **YouTu
 • **Mounting errors (*"Reflash needed"* / *"Suspicious mount detected"*):**  
 Install the [**rvmm-zygisk-mount**](https://github.com/j-hc/rvmm-zygisk-mount) module to resolve overlayfs / mount namespace conflicts.  
 • **Playback issues & buffering:**  
-Go to `Settings` → `RVX` / `Morphe` → `Miscellaneous` → `Spoof video streams`:  
+Go to `Settings` → `RVX` / `Morphe` → `Advanced` → `Spoof video streams`:  
 **1.** Try turning **OFF** `Spoof video streams` and restart the app.  
 **2.** If playback issues persist, turn **ON** `Spoof video streams`, change the **Default client**, and restart the app.
 
