@@ -1,6 +1,6 @@
 ## YouTube Music ReVanced Extended
-* **Version:** v9.50.51 (p1.69.2 b530)
-* **Release:** [#530](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/tag/530)
+* **Version:** v9.50.51 (p1.70.0 b531)
+* **Release:** [#531](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/tag/531)
 
 ### Release Notes:
 YouTube-Extended: 21.49.128  
@@ -14,11 +14,11 @@ Install instructions: [NonRoot](https://github.com/MANCrimSon/YouTube-ReVanced-E
   
 CLI: MorpheApp/morphe-desktop/morphe-desktop-2.7.1-dev.6-all.jar  
   
-Patches: lavinhoque33/revanced-patches/patches-1.69.2.mpp  
-[Changelog](https://github.com/lavinhoque33/revanced-patches/releases/tag/v1.69.2)
+Patches: lavinhoque33/revanced-patches/patches-1.70.0.mpp  
+[Changelog](https://github.com/lavinhoque33/revanced-patches/releases/tag/v1.70.0)
 
-Patches: sashade8-ship-it/dual-vot-patches/patches-2.7.0-dev.3-dualvot.8.6.0.mpp  
-[Changelog](https://github.com/sashade8-ship-it/dual-vot-patches/releases/tag/v2.7.0-dev.3-dualvot.8.6.0)
+Patches: sashade8-ship-it/dual-vot-patches/patches-2.7.0-dev.4-dualvot.8.6.0.mpp  
+[Changelog](https://github.com/sashade8-ship-it/dual-vot-patches/releases/tag/v2.7.0-dev.4-dualvot.8.6.0)
 
-Patches: MorpheApp/morphe-patches/patches-2.7.0-dev.3.mpp  
-[Changelog](https://github.com/MorpheApp/morphe-patches/releases/tag/v2.7.0-dev.3)  
+Patches: MorpheApp/morphe-patches/patches-2.7.0-dev.4.mpp  
+[Changelog](https://github.com/MorpheApp/morphe-patches/releases/tag/v2.7.0-dev.4)  
