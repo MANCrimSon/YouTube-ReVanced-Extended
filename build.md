@@ -6,5 +6,5 @@ Install instructions: [NonRoot](https://github.com/MANCrimSon/YouTube-ReVanced-E
   
 CLI: MorpheApp/morphe-desktop/morphe-desktop-2.8.0-all.jar  
   
-Patches: lavinhoque33/revanced-patches/patches-1.72.1.mpp  
-[Changelog](https://github.com/lavinhoque33/revanced-patches/releases/tag/v1.72.1)  
+Patches: lavinhoque33/revanced-patches/patches-1.73.0.mpp  
+[Changelog](https://github.com/lavinhoque33/revanced-patches/releases/tag/v1.73.0)  
