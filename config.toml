@@ -47,7 +47,7 @@ archive-dlurl = "https://archive.org/download/crimsonman/apks/com.google.android
 # uptodown-dlurl = "https://youtube.en.uptodown.com/android"
 # apkmirror-dlurl = "https://www.apkmirror.com/apk/google-inc/youtube"
 addon-patches = "bin/update-check.mpp"
-patcher-args = '-O appIcon=original -e "Custom branding"'
+patcher-args = '-e "Custom branding" -O appIcon=original'
 
 [YouTube-Music-Morphe]
 enabled = true
@@ -62,4 +62,4 @@ archive-dlurl = "https://archive.org/download/crimsonman/apks/com.google.android
 # uptodown-dlurl = "https://youtube-music.en.uptodown.com/android"
 # apkmirror-dlurl = "https://www.apkmirror.com/apk/google-inc/youtube-music"
 addon-patches = "bin/update-check.mpp"
-patcher-args = '-O appIcon=original -e "Custom branding"'
+patcher-args = '-e "Custom branding" -O appIcon=original'
