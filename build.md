@@ -6,8 +6,8 @@ Install instructions: [NonRoot](https://github.com/MANCrimSon/YouTube-ReVanced-E
   
 CLI: MorpheApp/morphe-desktop/morphe-desktop-2.8.0-all.jar  
   
-Patches: sashade8-ship-it/dual-vot-patches/patches-2.8.0-dev.1-dualvot.8.6.1.mpp  
-[Changelog](https://github.com/sashade8-ship-it/dual-vot-patches/releases/tag/v2.8.0-dev.1-dualvot.8.6.1)
+Patches: sashade8-ship-it/dual-vot-patches/patches-2.8.0-dev.3-dualvot.8.6.1.mpp  
+[Changelog](https://github.com/sashade8-ship-it/dual-vot-patches/releases/tag/v2.8.0-dev.3-dualvot.8.6.1)
 
-Patches: MorpheApp/morphe-patches/patches-2.8.0-dev.1.mpp  
-[Changelog](https://github.com/MorpheApp/morphe-patches/releases/tag/v2.8.0-dev.1)  
+Patches: MorpheApp/morphe-patches/patches-2.8.0-dev.3.mpp  
+[Changelog](https://github.com/MorpheApp/morphe-patches/releases/tag/v2.8.0-dev.3)  
