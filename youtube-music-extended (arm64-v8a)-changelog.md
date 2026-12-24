@@ -1,6 +1,6 @@
 ## YouTube Music ReVanced Extended
-* **Version:** v9.50.51 (p1.73.0 b537)
-* **Release:** [#537](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/tag/537)
+* **Version:** v9.50.51 (p1.74.0 b540)
+* **Release:** [#540](https://github.com/MANCrimSon/YouTube-ReVanced-Extended/releases/tag/540)
 
 ### Release Notes:
 YouTube-Extended: 21.49.128  
@@ -11,5 +11,5 @@ Install instructions: [NonRoot](https://github.com/MANCrimSon/YouTube-ReVanced-E
   
 CLI: MorpheApp/morphe-desktop/morphe-desktop-2.8.0-all.jar  
   
-Patches: lavinhoque33/revanced-patches/patches-1.73.0.mpp  
-[Changelog](https://github.com/lavinhoque33/revanced-patches/releases/tag/v1.73.0)  
+Patches: lavinhoque33/revanced-patches/patches-1.74.0.mpp  
+[Changelog](https://github.com/lavinhoque33/revanced-patches/releases/tag/v1.74.0)  
