@@ -16,6 +16,7 @@ archive-dlurl = "https://archive.org/download/crimsonman/apks/com.google.android
 # apkmirror-dlurl = "https://www.apkmirror.com/apk/google-inc/youtube"
 excluded-patches = "'Patches update notice'"
 addon-patches = "bin/update-check.mpp"
+gms-vendor = "app.morphe"
 
 [YouTube-Music-Extended]
 enabled = true
@@ -32,6 +33,7 @@ archive-dlurl = "https://archive.org/download/crimsonman/apks/com.google.android
 included-patches = "'Disable music video in album'" 
 excluded-patches = "'Patches update notice'"
 addon-patches = "bin/update-check.mpp"
+gms-vendor = "app.morphe"
 
 [YouTube-Morphe]
 enabled = true

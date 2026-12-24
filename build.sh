@@ -94,6 +94,7 @@ for table_name in $(toml_get_table_names); do
 	app_args[version]=$(toml_get "$tt" version) || app_args[version]="auto"
 	app_args[app_name]=$(toml_get "$tt" app-name) || app_args[app_name]=$table_name
 	app_args[patcher_args]=$(toml_get "$tt" patcher-args) || app_args[patcher_args]=""
+	app_args[gms_vendor]=$(toml_get "$tt" gms-vendor) || app_args[gms_vendor]=""
 
 	app_args[addon_patches]=$(toml_get "$tt" addon-patches) || app_args[addon_patches]=""
 	addon_patches_source=$(toml_get "$tt" addon-patches-source) || addon_patches_source=""
