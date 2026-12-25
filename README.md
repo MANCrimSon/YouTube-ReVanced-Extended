@@ -34,9 +34,16 @@ in [**Releases**](../../releases)). YouTube Music ships two architectures – pi
 
 *For installation and auto-updates, you can use [**Obtainium**](https://github.com/ImranR98/Obtainium) or [**ObtainX**](https://github.com/bikram-agarwal/ObtainX) — the app automatically downloads and tracks new GitHub releases via the **Import** links in the table above.*
 
-**1.** Install [**MicroG RE**](https://github.com/MorpheApp/MicroG-RE/releases) ([Import into Obtainium / ObtainX](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.revanced.android.gms%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMorpheApp%2FMicroG-RE%22%2C%22author%22%3A%22MorpheApp%22%2C%22name%22%3A%22MicroG%20RE%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Emicrog%28%3F%21.%2Anoicon%29%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D)) — required to run without Root and sign into your Google account.  
+**1.** Install [**Morphe MicroG 8.0+**](https://github.com/MorpheApp/MicroG-RE/releases/latest) ([Import into Obtainium / ObtainX](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.morphe.android.gms%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMorpheApp%2FMicroG-RE%22%2C%22author%22%3A%22MorpheApp%22%2C%22name%22%3A%22Morphe%20MicroG%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Emicrog%28%3F%21.%2Anoicon%29%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D)) — required for **all** NonRoot builds (both RVX and Morphe) to run without Root and sign into your Google account.  
 **2.** Download the APK from the table above for manual installation, or tap **Import** to install and enable auto-updates via Obtainium / ObtainX.  
 **3.** You can update the build directly inside the app (`Settings` → `RVX` / `Morphe` → `Build update`) or automatically via Obtainium / ObtainX.
+
+> [!IMPORTANT]
+> **Upgrading from MicroG RE 7.x (`app.revanced.android.gms`)?**  
+> **1.** Do **NOT** uninstall MicroG RE 7.x first — Morphe MicroG 8.0+ (`app.morphe.android.gms`) installs alongside it and automatically copies your accounts and settings on first use.  
+> **2.** In **Obtainium / ObtainX**, remove the old `MicroG RE` entry and tap **Import** above to add `Morphe MicroG` (`app.morphe.android.gms`).  
+> **3.** Install `Morphe MicroG 8.0+` and **disable battery optimization** for it in Android settings *(battery exclusions from 7.x do not carry over)*.  
+> **4.** Update YouTube / YouTube Music and open the app once. After confirming your account is copied, you can uninstall old `MicroG RE 7.x` (Morphe MicroG will prompt you if no other app uses it).
 
 </details>
 
@@ -55,7 +62,7 @@ in [**Releases**](../../releases)). YouTube Music ships two architectures – pi
 **1.** Go to `Settings` → `RVX` → `Advanced`.  
 **2.** Turn **OFF** `Spoof video streams` *(on YouTube: `Spoof video streams` → `Spoof video streams`)*.  
 **3.** Turn **ON** `PoToken provider`.  
-**4.** Restart the app *(if buffering persists, force stop **MicroG RE** in Android system settings)*.
+**4.** Restart the app *(if buffering persists, force stop **Morphe MicroG** in Android system settings)*.
 
 > [!NOTE]
 > Due to regional network restrictions or DPI blocking, playback may still be affected by ISP filters – verify your network bypass or VPN configuration if needed.
@@ -64,20 +71,20 @@ in [**Releases**](../../releases)). YouTube Music ships two architectures – pi
 
 ### Morphe – YouTube & YouTube Music
 
-**Method 1: Spoof video streams (Recommended)**  
+**Method 1: Morphe MicroG stream spoofing (Recommended / Default)**  
+**1.** Make sure **Morphe MicroG 8.0+** (`app.morphe.android.gms`) is installed and **battery optimization is disabled** for it in Android settings.  
+**2.** Go to `Settings` → `Morphe` → `Advanced` → `Morphe MicroG stream spoofing`.  
+**3.** Keep the default mode (`Local` on YouTube, `API` on YouTube Music). On YouTube, you can switch to `API` as a backup if `Local` fails.  
+**4.** Restart the app *(if buffering persists, force stop **Morphe MicroG** in Android system settings)*.
+
+**Method 2: Spoof video streams (Fallback)**  
 **1.** Go to `Settings` → `Morphe` → `Advanced`.  
-**2.** Turn **OFF** `PoToken provider` → `External PoToken provider`.  
+**2.** Set `Morphe MicroG stream spoofing` to **Disabled** *(this re-enables `Spoof video streams`)*.  
 **3.** Turn **ON** `Spoof video streams` → `Spoof video streams` and select a default client.  
 **4.** Restart the app.
 
-**Method 2: External PoToken via PotHelper (Fallback)**  
-**1.** Install [**PotHelper**](https://github.com/MorpheApp/PotHelper/releases/latest) ([Import into Obtainium / ObtainX](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.morphe.pot.helper%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMorpheApp%2FPotHelper%22%2C%22author%22%3A%22MorpheApp%22%2C%22name%22%3A%22PotHelper%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%7D%22%7D)).  
-**2.** Go to `Settings` → `Morphe` → `Advanced`.  
-**3.** Turn **OFF** `Spoof video streams` → `Spoof video streams`.  
-**4.** Turn **ON** `PoToken provider` → `External PoToken provider`.  
-**5.** Restart the app.
-
 > [!NOTE]
+> **PotHelper** (`External PoToken provider`) has been replaced by built-in **Morphe MicroG 8.0+** token support and can be uninstalled.  
 > Due to regional network restrictions or DPI blocking, playback may still be affected by ISP filters – verify your network bypass or VPN configuration if needed.
 
 </details>
