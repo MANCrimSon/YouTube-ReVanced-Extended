@@ -6,6 +6,3 @@ contact_links:
   - name: App functionality / Patch bugs (Morphe)
     url: https://github.com/MorpheApp/morphe-patches/issues
     about: Report issues with app functionality, patch settings, or Morphe patches here
-  - name: App functionality / Patch bugs (Dual-VoT)
-    url: https://github.com/sashade8-ship-it/dual-vot-patches/issues
-    about: Report issues with Dual-VoT patches here

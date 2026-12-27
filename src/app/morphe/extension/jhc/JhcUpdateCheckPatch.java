@@ -1294,17 +1294,13 @@ public class JhcUpdateCheckPatch {
             return new PatchInfo("", "");
         }
 
-        String pkg = (context != null) ? context.getPackageName().toLowerCase(Locale.ROOT) : "";
-        boolean isMusic = pkg.contains("music");
         boolean isAnddea = isRvxTarget(context);
 
         String[] targetRepos;
         if (isAnddea) {
             targetRepos = new String[] { "lavinhoque33/revanced-patches", "anddea/revanced-patches" };
-        } else if (isMusic) {
-            targetRepos = new String[] { "MorpheApp/morphe-patches", "sashade8-ship-it/dual-vot-patches" };
         } else {
-            targetRepos = new String[] { "sashade8-ship-it/dual-vot-patches", "MorpheApp/morphe-patches" };
+            targetRepos = new String[] { "MorpheApp/morphe-patches", "sashade8-ship-it/dual-vot-patches" };
         }
 
         for (String repo : targetRepos) {

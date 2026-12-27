@@ -2,7 +2,7 @@
 
 Automated builds of modified **YouTube** and **YouTube Music** – on two patch sets:
 [**lavinhoque33/revanced-patches**](https://github.com/lavinhoque33/revanced-patches) (ReVanced Extended, fork of anddea with built-in VoT) and
-[**MorpheApp/morphe-patches**](https://github.com/MorpheApp/morphe-patches) (Morphe, with [**Dual VoT**](https://github.com/sashade8-ship-it/dual-vot-patches)).
+[**MorpheApp/morphe-patches**](https://github.com/MorpheApp/morphe-patches) (Morphe, with built-in VoT including Yandex voices).
 
 Every build ships in two flavors – **NonRoot** (a plain APK) and **Root** (a Magisk/KernelSU/APatch module) – and gets
 rebuilt automatically as soon as new patches are released.
@@ -130,5 +130,5 @@ This build system started as a fork of [**j-hc/revanced-magisk-module**](https:/
 huge thanks to [**j-hc**](https://github.com/j-hc) for the original builder, the module template, and the tooling
 (`zygisk-detach`, `rvmm-zygisk-mount`) this repo still relies on.
 
-Patches and translation add-on come from [**lavinhoque33**](https://github.com/lavinhoque33/revanced-patches) (fork of [**anddea**](https://github.com/anddea/revanced-patches)),
-[**MorpheApp**](https://github.com/MorpheApp/morphe-patches), and [**sashade8-ship-it**](https://github.com/sashade8-ship-it/dual-vot-patches).
+Patches come from [**lavinhoque33**](https://github.com/lavinhoque33/revanced-patches) (fork of [**anddea**](https://github.com/anddea/revanced-patches)) and
+[**MorpheApp**](https://github.com/MorpheApp/morphe-patches).

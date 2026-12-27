@@ -87,7 +87,7 @@ jobs:
           chmod +x ./build.sh
           UPDATE_CFG=$(./build.sh "${{ github.workspace }}/config.toml" --config-update)
 
-          # On scheduled runs, only build when BOTH RVX and Morphe have updates AND Dual-VoT matches Morphe version
+          # On scheduled runs, only build when BOTH RVX and Morphe have updates
           if [ "${{ github.event_name }}" = "schedule" ] && [ -n "$UPDATE_CFG" ]; then
             has_rvx=false
             has_morphe=false
@@ -97,23 +97,6 @@ jobs:
             if [ "$has_rvx" != "true" ] || [ "$has_morphe" != "true" ]; then
               echo "::notice::Scheduled build skipped: waiting for fresh patches on both RVX and Morphe simultaneously (RVX=${has_rvx}, Morphe=${has_morphe})."
               UPDATE_CFG=""
-            fi
-
-            if [ -n "$UPDATE_CFG" ]; then
-              source ./utils.sh
-              morphe_resp=$(gh api "repos/MorpheApp/morphe-patches/releases" -q '.[].tag_name' 2>/dev/null || :)
-              dualvot_resp=$(gh api "repos/sashade8-ship-it/dual-vot-patches/releases" -q '.[].tag_name' 2>/dev/null || :)
-              morphe_tag=$(get_highest_ver <<<"$morphe_resp") || :
-              dualvot_tag=$(get_highest_ver <<<"$dualvot_resp") || :
-              morphe_base=$(echo "$morphe_tag" | sed 's/^v//')
-              dualvot_base=$(echo "$dualvot_tag" | sed -E 's/^v//; s/-dualvot\..*//')
-
-              echo "Morphe parity check (cron): morphe-patches=${morphe_base:-unknown}, dual-vot base=${dualvot_base:-unknown}"
-
-              if [ -z "$morphe_base" ] || [ -z "$dualvot_base" ] || [ "$morphe_base" != "$dualvot_base" ]; then
-                echo "::warning::Morphe version mismatch (morphe: ${morphe_base:-unknown} vs dual-vot: ${dualvot_base:-unknown}). Skipping scheduled build until Dual-VoT matches Morphe."
-                UPDATE_CFG=""
-              fi
             fi
 
             # Rate limit scheduled builds globally (at most once per UTC day / 20h cooldown)

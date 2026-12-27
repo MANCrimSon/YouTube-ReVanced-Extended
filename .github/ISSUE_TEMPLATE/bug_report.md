@@ -15,7 +15,6 @@ Use issues here **only** to report bugs of the builder, Magisk/KernelSU modules,
 For issues with **app functionality**, **patch settings**, or **patch bugs**, please open an issue in the corresponding patches repository:
 - **ReVanced Extended (RVX)**: https://github.com/lavinhoque33/revanced-patches/issues
 - **Morphe**: https://github.com/MorpheApp/morphe-patches/issues
-- **Dual-VoT**: https://github.com/sashade8-ship-it/dual-vot-patches/issues
 
 ---
 If your issue is about the builder, module, or APK installation/crash, please provide details below:

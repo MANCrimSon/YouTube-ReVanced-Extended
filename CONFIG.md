@@ -75,7 +75,7 @@ Each section `[App-Name]` configures a specific application target:
   patcher-args = '-O appIcon=original -e "Custom branding"'
   ```
 
-* **`addon-patches-source`** *(string)* – Extra `.mpp` patch bundles to apply on top (e.g. `"sashade8-ship-it/morphe-patches-yavot"` for Yandex translation).
+* **`addon-patches-source`** *(string)* – Extra `.mpp` patch bundles to apply on top of the main patches source.
 
 > [!NOTE]
 > **In-App Update Checker Addon (`update-check.mpp`):**  
@@ -153,7 +153,7 @@ enabled = true
 app-name = "YouTube"
 rv-brand = "Morphe"
 build-mode = "both"
-patches-source = "sashade8-ship-it/dual-vot-patches"
+patches-source = "MorpheApp/morphe-patches"
 patches-version = "dev"
 archive-dlurl = "https://archive.org/download/jhc-apks/apks/com.google.android.youtube"
 
