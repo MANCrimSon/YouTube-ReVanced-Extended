@@ -47,7 +47,7 @@ archive-dlurl = "https://archive.org/download/crimsonman/apks/com.google.android
 # uptodown-dlurl = "https://youtube.en.uptodown.com/android"
 # apkmirror-dlurl = "https://www.apkmirror.com/apk/google-inc/youtube"
 addon-patches = "bin/update-check.mpp"
-patcher-args = '-e "Custom branding" -O appIcon=original'
+patcher-args = '-e "Custom branding" -O appIcon=original -e "Android Auto parked app mode" -O declareAsGame=true'
 
 [YouTube-Music-Morphe]
 enabled = true
