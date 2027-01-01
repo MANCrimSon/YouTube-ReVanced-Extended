@@ -34,14 +34,14 @@ in [**Releases**](../../releases)). YouTube Music ships two architectures – pi
 
 *For installation and auto-updates, you can use [**Obtainium**](https://github.com/ImranR98/Obtainium) or [**ObtainX**](https://github.com/bikram-agarwal/ObtainX) — the app automatically downloads and tracks new GitHub releases via the **Import** links in the table above.*
 
-**1.** Install [**Morphe MicroG 8.0+**](https://github.com/MorpheApp/MicroG-RE/releases/latest) ([Import into Obtainium / ObtainX](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.morphe.android.gms%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMorpheApp%2FMicroG-RE%22%2C%22author%22%3A%22MorpheApp%22%2C%22name%22%3A%22Morphe%20MicroG%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Emicrog%28%3F%21.%2Anoicon%29%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D)) — required for **all** NonRoot builds (both RVX and Morphe) to run without Root and sign into your Google account.  
+**1.** Install [**Morphe MicroG 8.0+**](https://github.com/MorpheApp/morphe-microg/releases/latest) ([Import into Obtainium / ObtainX](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.morphe.android.gms%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMorpheApp%2Fmorphe-microg%22%2C%22author%22%3A%22MorpheApp%22%2C%22name%22%3A%22Morphe%20MicroG%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Emicrog%28%3F%21.%2Anoicon%29%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D)) — required for **all** NonRoot builds (both RVX and Morphe) to run without Root and sign into your Google account.  
 **2.** Download the APK from the table above for manual installation, or tap **Import** to install and enable auto-updates via Obtainium / ObtainX.  
 **3.** You can update the build directly inside the app (`Settings` → `RVX` / `Morphe` → `Build update`) or automatically via Obtainium / ObtainX.
 
 > [!IMPORTANT]
 > **Upgrading from MicroG RE 7.x (`app.revanced.android.gms`)?**  
 > **1.** Do **NOT** uninstall MicroG RE 7.x first — Morphe MicroG 8.0+ (`app.morphe.android.gms`) installs alongside it and automatically copies your accounts and settings on first use.  
-> **2.** In **Obtainium / ObtainX**, remove the old `MicroG RE` entry and tap **Import** above to add `Morphe MicroG` (`app.morphe.android.gms`).  
+> **2.** In **Obtainium / ObtainX**, remove the old `MicroG RE` entry and tap **Import** above to add `Morphe MicroG` (`app.morphe.android.gms`; repo was renamed from `MicroG-RE` to `morphe-microg`).  
 > **3.** Install `Morphe MicroG 8.0+` and **disable battery optimization** for it in Android settings *(battery exclusions from 7.x do not carry over)*.  
 > **4.** Update YouTube / YouTube Music and open the app once. After confirming your account is copied, you can uninstall old `MicroG RE 7.x` (Morphe MicroG will prompt you if no other app uses it).
 >
