@@ -44,6 +44,9 @@ in [**Releases**](../../releases)). YouTube Music ships two architectures – pi
 > **2.** In **Obtainium / ObtainX**, remove the old `MicroG RE` entry and tap **Import** above to add `Morphe MicroG` (`app.morphe.android.gms`).  
 > **3.** Install `Morphe MicroG 8.0+` and **disable battery optimization** for it in Android settings *(battery exclusions from 7.x do not carry over)*.  
 > **4.** Update YouTube / YouTube Music and open the app once. After confirming your account is copied, you can uninstall old `MicroG RE 7.x` (Morphe MicroG will prompt you if no other app uses it).
+>
+> **Push notifications missing / empty `Cloud Messaging` tab?**  
+> Export your settings first (`Settings` → `RVX` → `Settings & backup` → `Import / Export settings` → `Export settings`, or `Settings` → `Morphe` → `Settings & backup` → `Import / Export` → `Export to file`). In **Morphe MicroG**, confirm **Device Registration** and **Cloud Messaging** are enabled (**Connected**), notifications are allowed, and battery optimization is disabled. Clear **YouTube** app data *(not just cache)*, open **Morphe MicroG** → **Cloud Messaging**, then open **YouTube**, sign in / allow notifications, and import your settings backup.
 
 </details>
 
@@ -73,14 +76,14 @@ in [**Releases**](../../releases)). YouTube Music ships two architectures – pi
 
 **Method 1: Morphe MicroG stream spoofing (Recommended / Default)**  
 **1.** Make sure **Morphe MicroG 8.0+** (`app.morphe.android.gms`) is installed and **battery optimization is disabled** for it in Android settings.  
-**2.** Go to `Settings` → `Morphe` → `Advanced` → `Morphe MicroG stream spoofing`.  
-**3.** Keep the default mode (`Local` on YouTube, `API` on YouTube Music). On YouTube, you can switch to `API` as a backup if `Local` fails.  
+**2.** Go to `Settings` → `Morphe` → `Advanced` → `Spoof video streams` → `Morphe MicroG stream spoofing`.  
+**3.** Keep the default mode (`Morphe MicroG local spoofing (recommended)` on YouTube, `Morphe MicroG API spoofing` on YouTube Music). On YouTube, you can switch to `Morphe MicroG API spoofing` as a backup if local spoofing fails.  
 **4.** Restart the app *(if buffering persists, force stop **Morphe MicroG** in Android system settings)*.
 
 **Method 2: Spoof video streams (Fallback)**  
-**1.** Go to `Settings` → `Morphe` → `Advanced`.  
-**2.** Set `Morphe MicroG stream spoofing` to **Disabled** *(this re-enables `Spoof video streams`)*.  
-**3.** Turn **ON** `Spoof video streams` → `Spoof video streams` and select a default client.  
+**1.** Go to `Settings` → `Morphe` → `Advanced` → `Spoof video streams`.  
+**2.** Set `Morphe MicroG stream spoofing` to **Disabled** *(this re-enables the `Spoof video streams` toggle)*.  
+**3.** Turn **ON** `Spoof video streams` and select a `Default client`.  
 **4.** Restart the app.
 
 > [!NOTE]
